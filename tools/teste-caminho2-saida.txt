@@ -1,0 +1,31 @@
+handlers IPC registrados: config:obter, config:salvar, config:migrar, captura:item, preco:item, equipamento:adicionar, equipamento:remover
+
+===== A1 besta rara (nomes PT, mod com +) =====
+parser -> {"nome":"Núcleo da Prole","base":"Besta Gravada","classe":"Bestas","raridade":"Raro","ilvl":70,"modificadores":["Adiciona de 31 a 58 de Dano Físico","Dano Físico aumentado em 94%","Velocidade de Ataque aumentada em 11%","+38 à Destreza","Você não pode usar este item. Seus efeitos serão ignorados"]}
+preco:item -> {"ok":true,"fonte":"trade","dominio":"br","grupo":{"moeda":"exalted","n":8,"mediana":1,"menor":1,"maior":1},"totalGrupos":2,"totalAnuncios":10,"totalEncontrados":405,"parcial":"base","modsCasados":4,"modsTotal":5,"poucos":false}
+RESULTADO: preco via trade oficial
+
+===== A2 besta rara (nomes EN, mod sem +) =====
+parser -> {"nome":"Brood Core","base":"Engraved Crossbow","classe":"Bestas","raridade":"Raro","ilvl":70,"modificadores":["Adiciona de 31 a 58 de Dano Físico","Dano Físico aumentado em 94%","Velocidade de Ataque aumentada em 11%","38 à Destreza","Você não pode usar este item. Seus efeitos serão ignorados"]}
+preco:item -> {"ok":true,"fonte":"trade","dominio":"en","grupo":{"moeda":"exalted","n":8,"mediana":1,"menor":1,"maior":1},"totalGrupos":2,"totalAnuncios":10,"totalEncontrados":405,"parcial":"base","modsCasados":4,"modsTotal":5,"poucos":false}
+RESULTADO: preco via trade oficial
+
+===== B1 Regal Orb (nome EN) =====
+parser -> {"nome":"Regal Orb","base":"","classe":"Moedas Empilháveis","raridade":"Moeda","ilvl":null,"modificadores":["Melhora um item Mágico para Raro, adicionando 1 modificador"]}
+preco:item -> {"ok":false,"erro":true,"status":429}
+RESULTADO: FALHOU
+
+===== B2 Orbe Real (nome PT) =====
+parser -> {"nome":"Orbe Real","base":"","classe":"Moedas Empilháveis","raridade":"Moeda","ilvl":null,"modificadores":["Melhora um item Mágico para Raro, adicionando 1 modificador"]}
+preco:item -> {"ok":false,"erro":true,"status":429}
+RESULTADO: FALHOU
+
+===== C1 Astramentis (cabecalho PT, nome EN, base PT) =====
+parser -> {"nome":"Astramentis","base":"Amuleto Estelar","classe":"Amuletos","raridade":"Único","ilvl":85,"modificadores":["+100 em todos os Atributos"]}
+preco:item -> {"ok":false,"erro":true,"status":429}
+RESULTADO: FALHOU
+
+===== C2 Astramentis (tudo EN) =====
+parser -> {"nome":"Astramentis","base":"Stellar Amulet","classe":"Amulets","raridade":"Unique","ilvl":85,"modificadores":["+100 to all Attributes"]}
+preco:item -> {"ok":false,"erro":true,"status":429}
+RESULTADO: FALHOU

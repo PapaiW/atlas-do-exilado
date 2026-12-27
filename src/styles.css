@@ -1,0 +1,1135 @@
+/* Fontin (exljbris) — instalada no Windows e carregada localmente como garantia */
+@font-face {
+  font-family: "Fontin";
+  src: url("./fonts/Fontin-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Fontin";
+  src: url("./fonts/Fontin-Bold.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Fontin";
+  src: url("./fonts/Fontin-Italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Fontin SmallCaps";
+  src: url("./fonts/Fontin-SmallCaps.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+}
+
+:root {
+  --escala-fonte: 100%;
+  --opacidade-painel: 100%;
+}
+
+/* ============ PoE 2 (padrão): fiel à interface do jogo ============ */
+html[data-theme="poe2"] {
+  --fundo: #04050a;
+  --fundo-grad: radial-gradient(1200px 700px at 50% -10%, rgba(46, 38, 22, 0.55) 0%, rgba(0, 0, 0, 0) 55%), radial-gradient(1000px 800px at 50% 115%, rgba(26, 20, 12, 0.65) 0%, rgba(0, 0, 0, 0) 55%), linear-gradient(180deg, #07080d 0%, #04050a 100%);
+  --superficie: #08090e;
+  --superficie-2: #131007;
+  --borda: #6e5830;
+  --borda-suave: #33291a;
+  --texto: #d6cdb4;
+  --texto-fraco: #978a6e;
+  --destaque: #c9a45c;
+  --destaque-forte: #f0d79a;
+  --destaque-texto: #171106;
+  --titulo-cor: #d9b878;
+  --fonte-titulo: "Fontin", "Fontin SmallCaps", Georgia, "Times New Roman", serif;
+  --raio: 3px;
+  --sombra-painel: 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(201, 164, 92, 0.30), inset 0 0 0 3px rgba(0, 0, 0, 0.65), inset 0 0 0 4px rgba(201, 164, 92, 0.13), inset 0 0 34px rgba(0, 0, 0, 0.62), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --botao-fundo: linear-gradient(180deg, #2b2110 0%, #171106 50%, #211809 100%);
+  --botao-borda: #7a6234;
+  --sidebar-fundo: #060709;
+  --topo-fundo: #060709;
+  --menu-ativo-fundo: linear-gradient(90deg, rgba(201, 164, 92, 0.22), rgba(201, 164, 92, 0.03));
+  --menu-ativo-texto: #f0d79a;
+  --chip-fundo: #14110a;
+}
+
+/* ============ Escuro: dark moderno neutro ============ */
+html[data-theme="escuro"] {
+  --fundo: #14161a;
+  --fundo-grad: linear-gradient(180deg, #17191f 0%, #121317 100%);
+  --superficie: #1d2026;
+  --superficie-2: #262a32;
+  --borda: #343945;
+  --borda-suave: #2a2e37;
+  --texto: #e4e7eb;
+  --texto-fraco: #99a1ad;
+  --destaque: #6f9fd8;
+  --destaque-forte: #a8c8ef;
+  --destaque-texto: #0c1522;
+  --titulo-cor: #eef1f5;
+  --fonte-titulo: "Segoe UI", system-ui, sans-serif;
+  --raio: 12px;
+  --sombra-painel: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --botao-fundo: #262a32;
+  --botao-borda: #3a4152;
+  --sidebar-fundo: #191c21;
+  --topo-fundo: #191c21;
+  --menu-ativo-fundo: #262d3d;
+  --menu-ativo-texto: #ffffff;
+  --chip-fundo: #262a32;
+}
+
+/* ============ Claro (id interno "limpo"): claro suavizado, off-white quente ============ */
+html[data-theme="limpo"] {
+  --fundo: #ede9e0;
+  --fundo-grad: linear-gradient(180deg, #f3efe7 0%, #eae5d9 100%);
+  --superficie: #faf7ef;
+  --superficie-2: #efe9db;
+  --borda: #d3c8ae;
+  --borda-suave: #e2dac8;
+  --texto: #2e2a23;
+  --texto-fraco: #7a7263;
+  --destaque: #8a6d2f;
+  --destaque-forte: #6d5620;
+  --destaque-texto: #fffdf7;
+  --titulo-cor: #4a3d22;
+  --fonte-titulo: "Segoe UI", system-ui, sans-serif;
+  --raio: 12px;
+  --sombra-painel: 0 1px 3px rgba(96, 80, 44, 0.16);
+  --botao-fundo: #f4f0e4;
+  --botao-borda: #c4b78f;
+  --sidebar-fundo: #f4f0e6;
+  --topo-fundo: #f4f0e6;
+  --menu-ativo-fundo: #e9e0c8;
+  --menu-ativo-texto: #54431a;
+  --chip-fundo: #efe9db;
+}
+
+* { box-sizing: border-box; }
+html { font-size: var(--escala-fonte); }
+
+body {
+  margin: 0;
+  font-family: "Fontin", "Segoe UI", system-ui, sans-serif;
+  background-color: var(--fundo);
+  background-image: var(--fundo-grad);
+  background-attachment: fixed;
+  color: var(--texto);
+}
+
+/* S01: altura FECHADA em 100vh — quem rola e o #conteudo (flex:1 + min-height:0), nao o documento. Com min-height, o documento rolava e o scrollTop do conteudo ficava sempre em 0. */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+#sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--sidebar-fundo) var(--opacidade-painel), transparent);
+  border-right: 1px solid var(--borda);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.logo { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 10px; padding: 0; }
+.orbe { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.55)); }
+.logo .orbe { width: 44px; height: 44px; }
+.logo-texto { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.logo-texto strong { font-family: var(--fonte-titulo); color: var(--titulo-cor); font-size: 1.3rem; letter-spacing: 0.04em; }
+.logo-texto span { font-size: 0.82rem; color: var(--texto-fraco); }
+
+#menu { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+#menu button {
+  text-align: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--texto);
+  padding: 9px 12px;
+  border-radius: var(--raio);
+  font-family: var(--fonte-titulo);
+  font-size: 0.98rem;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+#menu button:hover { background: var(--superficie-2); }
+#menu button.ativo { background: var(--menu-ativo-fundo); border-color: var(--borda); color: var(--menu-ativo-texto); font-weight: 600; }
+#menu button.breve { color: var(--texto-fraco); }
+#menu .separador { border-top: 1px solid var(--borda-suave); margin: 10px 4px 6px; }
+#menu .rotulo-breve { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--texto-fraco); padding: 0 12px 2px; }
+
+#principal { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+#topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--borda);
+  background: color-mix(in srgb, var(--topo-fundo) var(--opacidade-painel), transparent);
+}
+
+.liga { display: flex; align-items: center; gap: 8px; color: var(--texto-fraco); font-size: 0.9rem; }
+.liga select {
+  background: var(--superficie-2);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 6px 8px;
+  font-size: 0.95rem;
+}
+
+#btn-apoiar {
+  background: var(--botao-fundo);
+  color: var(--destaque-forte);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  padding: 9px 18px;
+  font-family: var(--fonte-titulo);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+}
+#btn-apoiar:hover { box-shadow: 0 0 12px color-mix(in srgb, var(--destaque) 35%, transparent); }
+
+#btn-config {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  color: var(--destaque-forte, #c9a45c);
+  line-height: 1;
+}
+#btn-config svg { width: 25px; height: 25px; display: block; }
+
+#conteudo { padding: 24px; overflow-y: auto; flex: 1; min-height: 0; }
+#conteudo::-webkit-scrollbar { width: 10px; }
+#conteudo::-webkit-scrollbar-track { background: transparent; }
+#conteudo::-webkit-scrollbar-thumb { background: var(--superficie-2); border: 2px solid var(--fundo); border-radius: 6px; }
+
+.painel {
+  background: color-mix(in srgb, var(--superficie) var(--opacidade-painel), transparent);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-painel);
+  padding: 20px;
+}
+
+.painel h1, .painel h2 {
+  font-family: var(--fonte-titulo);
+  color: var(--titulo-cor);
+  letter-spacing: 0.04em;
+}
+
+.hero { text-align: center; padding: 12px 0 24px; }
+.hero .orbe { width: 96px; height: 96px; }
+.hero h1 .orbe-placa { width: 46px; height: 46px; border-radius: 50%; vertical-align: -11px; margin-right: 14px; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.5)); }
+.hero h1 {
+  font-family: var(--fonte-titulo);
+  color: var(--titulo-cor);
+  letter-spacing: 0.05em;
+  font-size: 2.15rem;
+  margin: 10px 0 4px;
+}
+.hero p { color: var(--texto-fraco); font-size: 1.1rem; margin: 0; }
+
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.grade h2 { margin-top: 0; font-size: 1.1rem; }
+
+.atalho-linha { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--borda-suave); }
+.atalho-linha:last-child { border-bottom: none; }
+.tecla {
+  background: var(--chip-fundo);
+  border: 1px solid var(--borda);
+  border-bottom-width: 2px;
+  border-radius: var(--raio);
+  padding: 2px 10px;
+  font-weight: 600;
+  min-width: 74px;
+  text-align: center;
+}
+
+.botoes-secoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.botoes-secoes button, .btn {
+  background: var(--botao-fundo);
+  color: var(--texto);
+  border: 1px solid var(--botao-borda);
+  border-radius: var(--raio);
+  padding: 12px 20px;
+  font-family: var(--fonte-titulo);
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+  text-align: center;
+  cursor: pointer;
+}
+.botoes-secoes button:hover, .btn:hover {
+  border-color: var(--destaque);
+  color: var(--destaque-forte);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--destaque) 28%, transparent);
+}
+
+.novidades ul { margin: 0; padding-left: 18px; padding-right: 8px; max-height: 216px; overflow-y: auto; }
+.novidades ul::-webkit-scrollbar { width: 8px; }
+.novidades ul::-webkit-scrollbar-thumb { background: var(--superficie-2); border-radius: 6px; }
+.novidades li { margin: 4px 0; }
+.texto-fraco { color: var(--texto-fraco); }
+
+.config-linha { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--borda-suave); }
+.config-linha:last-child { border-bottom: none; }
+.config-linha input[type="range"] { width: 220px; accent-color: var(--destaque); }
+.config-linha .valor { min-width: 52px; text-align: right; font-weight: 600; }
+
+.temas-opcoes { display: flex; gap: 10px; }
+.temas-opcoes .btn { padding: 9px 16px; }
+.temas-opcoes button.ativo { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); font-weight: 700; }
+
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  background: var(--superficie-2);
+  color: var(--texto);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  padding: 12px 20px;
+  font-size: 0.95rem;
+  z-index: 10;
+}
+
+/* ===== Ornamentos exclusivos do tema PoE 2 (molduras e botões como os do jogo) ===== */
+html[data-theme="poe2"] .logo-texto strong { text-transform: uppercase; font-size: 1.22rem; letter-spacing: 0.07em; }
+html[data-theme="poe2"] .hero h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-shadow: none;
+  background: linear-gradient(180deg, #f6e3ae 0%, #dcba76 45%, #9a7a38 82%, #c9a45c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.85));
+}
+/* Painéis: textura de pedra/metal escuro (só gradientes) + cantos dourados nos 4 lados */
+html[data-theme="poe2"] .painel {
+  position: relative;
+  background-image:
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(var(--destaque), var(--destaque)),
+    linear-gradient(165deg, rgba(255, 236, 190, 0.05) 0%, rgba(0, 0, 0, 0) 34%),
+    linear-gradient(345deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0) 42%),
+    radial-gradient(120% 90% at 50% 0%, rgba(122, 96, 48, 0.08), rgba(0, 0, 0, 0) 55%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.52) 0%, rgba(0, 0, 0, 0.14) 34%, rgba(0, 0, 0, 0) 62%, rgba(219, 196, 146, 0.06) 100%);
+  background-size: 20px 2px, 2px 20px, 20px 2px, 2px 20px, 20px 2px, 2px 20px, 20px 2px, 2px 20px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right, 0 0, 0 0, 0 0, 0 0;
+  background-repeat: no-repeat;
+}
+html[data-theme="poe2"] .painel h2 {
+  text-transform: uppercase;
+  font-size: 1.02rem;
+  letter-spacing: 0.12em;
+  border-bottom: none;
+  padding-bottom: 9px;
+  background-image: linear-gradient(90deg, var(--borda) 0%, rgba(110, 88, 48, 0.25) 70%, rgba(110, 88, 48, 0) 100%);
+  background-size: 100% 1px;
+  background-position: bottom left;
+  background-repeat: no-repeat;
+}
+html[data-theme="poe2"] .painel h2::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  vertical-align: 2px;
+  background: linear-gradient(135deg, #f0d79a, #8a6c2e);
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px rgba(201, 164, 92, 0.45);
+}
+/* Molduras da barra lateral e da barra superior */
+html[data-theme="poe2"] #sidebar {
+  background-image: linear-gradient(180deg, rgba(255, 236, 190, 0.035) 0%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.30) 100%);
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.85), inset -14px 0 18px -14px rgba(0, 0, 0, 0.9);
+}
+html[data-theme="poe2"] #topbar {
+  background-image: linear-gradient(180deg, rgba(255, 236, 190, 0.03), rgba(0, 0, 0, 0.22));
+  box-shadow: inset 0 -1px 0 rgba(201, 164, 92, 0.16), 0 6px 14px -8px rgba(0, 0, 0, 0.8);
+}
+html[data-theme="poe2"] #conteudo::-webkit-scrollbar-thumb { background: #2c2312; }
+/* Botões do menu lateral: barra escura de bronze com pontas, como no menu do jogo */
+html[data-theme="poe2"] #menu button {
+  background: linear-gradient(180deg, #251c0e 0%, #171106 50%, #1f170a 100%);
+  border: 1px solid #46351a;
+  box-shadow: inset 0 1px 0 rgba(240, 215, 154, 0.13), inset 0 -10px 16px rgba(0, 0, 0, 0.5);
+  color: #d9c491;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+}
+html[data-theme="poe2"] #menu button:hover {
+  background: linear-gradient(180deg, #382a13 0%, #211809 50%, #2b1f0d 100%);
+  color: #f0d79a;
+}
+html[data-theme="poe2"] #menu button.ativo {
+  background: linear-gradient(180deg, #4d3816 0%, #2e2009 52%, #3c2b0f 100%);
+  border-color: var(--destaque);
+  color: #f6e3ae;
+  box-shadow: inset 0 1px 0 rgba(246, 227, 174, 0.35), inset 0 -10px 16px rgba(0, 0, 0, 0.45), 0 0 10px rgba(201, 164, 92, 0.18);
+}
+html[data-theme="poe2"] #menu button.breve { color: var(--texto-fraco); }
+html[data-theme="poe2"] #menu .separador {
+  border-top: none;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(110, 88, 48, 0), var(--borda), rgba(110, 88, 48, 0));
+}
+html[data-theme="poe2"] #menu .rotulo-breve { color: #b06a28; }
+/* Botões de seção e botões comuns: mesma barra de bronze do jogo */
+html[data-theme="poe2"] .botoes-secoes button,
+html[data-theme="poe2"] .btn {
+  background: linear-gradient(180deg, #2b2110 0%, #171106 50%, #211809 100%);
+  border: 1px solid var(--botao-borda);
+  color: #e3cd93;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 1px 0 rgba(240, 215, 154, 0.15), inset 0 -10px 16px rgba(0, 0, 0, 0.5);
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+}
+html[data-theme="poe2"] .botoes-secoes button:hover,
+html[data-theme="poe2"] .btn:hover {
+  background: linear-gradient(180deg, #403214 0%, #241a08 50%, #33270e 100%);
+  color: #f6e3ae;
+  border-color: var(--destaque);
+  box-shadow: inset 0 1px 0 rgba(246, 227, 174, 0.30), 0 0 12px rgba(201, 164, 92, 0.22);
+}
+/* Apoiar: botão âmbar de destaque, como o botão especial do menu de pausa */
+html[data-theme="poe2"] #btn-apoiar {
+  background: linear-gradient(180deg, #8a4517 0%, #5f2c0c 50%, #743a10 100%);
+  border-color: #b06a2c;
+  color: #ffd9a3;
+  box-shadow: inset 0 1px 0 rgba(255, 205, 140, 0.35), inset 0 -10px 16px rgba(0, 0, 0, 0.4);
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+}
+html[data-theme="poe2"] #btn-apoiar:hover { box-shadow: inset 0 1px 0 rgba(255, 205, 140, 0.4), 0 0 14px rgba(200, 110, 40, 0.35); }
+/* Campos afundados, como nas telas de opções do jogo */
+html[data-theme="poe2"] select,
+html[data-theme="poe2"] .campo-texto {
+  background-color: #0a0b10;
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.65);
+}
+/* Painéis flutuantes (preço/DPS) e modal no mesmo tema */
+html[data-theme="poe2"] #painel-app {
+  background-image: linear-gradient(165deg, rgba(255, 236, 190, 0.05) 0%, rgba(0, 0, 0, 0) 34%), linear-gradient(345deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0) 42%), linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 55%, rgba(219, 196, 146, 0.06) 100%);
+  box-shadow: var(--sombra-painel), 0 14px 40px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="poe2"] #painel-topo {
+  background-image: linear-gradient(180deg, #251c0e, #120d05);
+  border-bottom: 1px solid var(--borda);
+}
+html[data-theme="poe2"] #painel-titulo { color: #e9cd82; }
+html[data-theme="poe2"] .modal-caixa {
+  background-image: linear-gradient(165deg, rgba(255, 236, 190, 0.05), rgba(0, 0, 0, 0) 34%), linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 55%, rgba(219, 196, 146, 0.06) 100%);
+  box-shadow: var(--sombra-painel), 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+/* ===== Meu Equipamento (seção da janela principal) ===== */
+.equip-grade { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.equip-cartao {
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  padding: 12px 14px;
+}
+.equip-cartao .nome { font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1.05rem; }
+.equip-cartao .meta { color: var(--texto-fraco); font-size: 0.85rem; margin-top: 2px; }
+.equip-cartao details { margin-top: 8px; }
+.equip-cartao summary { cursor: pointer; color: var(--texto-fraco); font-size: 0.85rem; }
+.equip-cartao pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.8rem;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  padding: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.equip-cartao .acoes { display: flex; gap: 8px; margin-top: 8px; }
+.equip-cartao .acoes .btn { padding: 6px 12px; font-size: 0.85rem; }
+
+/* ===== Paper-doll (0.19.0): slots como o inventário do jogo ===== */
+.doll {
+  display: grid;
+  grid-template-columns: repeat(8, 48px);
+  grid-auto-rows: 48px;
+  gap: 3px;
+  justify-content: center;
+  margin: 12px auto 0;
+}
+.slot-doll {
+  position: relative;
+  border: 1px solid var(--borda-suave);
+  background: var(--superficie);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.slot-doll.vazio { border-style: dashed; opacity: 1; background: rgba(140, 118, 62, 0.13); }
+.slot-doll .slot-rotulo { font-size: 0.6rem; color: var(--texto-fraco); text-transform: uppercase; letter-spacing: 0.03em; text-align: center; line-height: 1.2; padding: 0 2px; }
+.slot-doll img { max-width: 94%; max-height: 94%; object-fit: contain; }
+.slot-doll .slot-x {
+  position: absolute; top: 1px; right: 3px;
+  background: none; border: none; cursor: pointer;
+  color: var(--texto-fraco); font-size: 1rem; line-height: 1; padding: 2px 4px;
+}
+.slot-doll .slot-x:hover { color: var(--destaque-forte); }
+.slot-doll .slot-runas { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; color: #d8b93a; font-size: 0.55rem; line-height: 1; letter-spacing: 0.12em; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+.totais-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.doll-progresso { text-align: center; color: var(--texto-fraco); font-size: 0.88rem; margin: 10px auto 0; max-width: 430px; line-height: 1.45; }
+.total-chip {
+  border: 1px solid var(--borda-suave);
+  background: var(--superficie-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.88rem;
+  color: var(--destaque-forte);
+}
+.resist-bloco { margin-top: 14px; display: grid; gap: 6px; max-width: 640px; }
+.resist-linha { display: grid; grid-template-columns: 150px 1fr 190px; align-items: center; gap: 10px; font-size: 0.88rem; }
+.resist-barra { height: 10px; background: var(--superficie); border: 1px solid var(--borda-suave); border-radius: 6px; overflow: hidden; }
+.resist-fill { height: 100%; }
+
+/* ===== Guia da Campanha compacto (0.19.1): atos recolhíveis ===== */
+.guia-bloco summary {
+  cursor: pointer;
+  font-family: var(--fonte-titulo);
+  color: var(--destaque-forte);
+  font-size: 1.02rem;
+  padding: 2px 0 6px;
+}
+.guia-bloco summary:hover { color: var(--titulo-cor); }
+
+/* ===== Baú: tabela de moedas e leituras (0.20.0) ===== */
+.tabela-moedas { border-collapse: collapse; width: 100%; max-width: 720px; margin-top: 10px; font-size: 0.92rem; }
+.tabela-moedas th, .tabela-moedas td { border: 1px solid var(--borda-suave); padding: 6px 10px; text-align: left; }
+.tabela-moedas th { font-family: var(--fonte-titulo); color: var(--destaque-forte); background: var(--superficie-2); }
+.tabela-moedas td .icone-tabela { width: 26px; height: 26px; vertical-align: middle; }
+.var-sobe { color: #7fc76a; }
+.var-desce { color: #e0653a; }
+.acoes { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ===== Desempenho e densidade (0.21.0) ===== */
+.passo-detalhe { margin: 0 0 10px 28px; font-size: 0.88rem; color: var(--texto-fraco); }
+.passo-detalhe summary { cursor: pointer; }
+input, select, textarea { font-family: "Fontin", "Segoe UI", system-ui, sans-serif; }
+html.densidade-compacta .painel { padding: 12px 14px; }
+html.densidade-compacta .cartao { padding: 8px 10px; }
+html.densidade-compacta #conteudo { gap: 10px; }
+html.densidade-compacta .slot-doll { min-height: 0; }
+
+/* ===== Notícias oficiais na Início (0.22.0) ===== */
+.noticias-caixa { max-height: 230px; overflow-y: auto; display: grid; gap: 6px; margin-top: 8px; padding-right: 4px; }
+.noticia-linha {
+  display: flex; gap: 10px; align-items: baseline; cursor: pointer;
+  padding: 7px 10px;
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  font-size: 0.92rem;
+}
+.noticia-linha:hover { border-color: var(--destaque); color: var(--destaque-forte); }
+.noticia-data { color: var(--texto-fraco); font-size: 0.8rem; white-space: nowrap; }
+/* ===== Baú contábil e lucro (0.22.0) ===== */
+.tabela-moedas tr.linha-zero td { color: var(--texto-fraco); }
+.campo-qtd { max-width: 90px; padding: 4px 8px; }
+.lucro-grade { margin-top: 10px; }
+.lucro-cartao h3 { margin: 0 0 6px; font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1rem; }
+.lucro-total { font-size: 1.05rem; color: var(--destaque-forte); margin: 4px 0; }
+.btn.ativo { border-color: var(--destaque); color: var(--destaque-forte); }
+
+/* ===== Farm: ficha e fontes (0.23.0) ===== */
+.ficha-mecanica { border-top: 1px dashed var(--borda-suave); margin-top: 8px; padding-top: 8px; }
+.ficha-mecanica p { margin: 4px 0; font-size: 0.9rem; }
+.ficha-mecanica strong { color: var(--destaque-forte); }
+.fontes-bloco { margin-top: 10px; }
+.fontes-lista { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* ===== Alerta proativo da campanha (0.23.0) ===== */
+#alerta-campanha {
+  position: fixed; right: 16px; bottom: 16px; z-index: 60;
+  max-width: 350px; cursor: pointer;
+  background: var(--superficie);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-painel);
+  padding: 12px 30px 12px 14px;
+}
+#alerta-campanha strong { color: var(--destaque-forte); font-family: var(--fonte-titulo); display: block; margin-bottom: 4px; }
+#alerta-campanha .fechar-alerta {
+  position: absolute; top: 2px; right: 6px;
+  background: none; border: none; cursor: pointer;
+  color: var(--texto-fraco); font-size: 1.05rem; padding: 2px 4px;
+}
+#alerta-campanha .fechar-alerta:hover { color: var(--destaque-forte); }
+
+/* ===== Craft: essências e presságios (0.24.0) ===== */
+.essencia-escolha { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; border-top: 1px dashed var(--borda-suave); padding-top: 10px; }
+.essencia-escolha .cmp-titulo { width: 100%; }
+
+/* ===== Filtros 2.0 (0.25.0) ===== */
+.etiqueta {
+  display: inline-block;
+  margin: 8px 0;
+  padding: 3px 14px;
+  border: 1px solid rgba(120, 120, 120, 0.6);
+  background: rgba(10, 10, 10, 0.85);
+  font-family: var(--fonte-titulo);
+  text-align: center;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.etiqueta.escondida { opacity: 0.38; text-decoration: line-through; }
+.hub-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 4px 0 6px; }
+.hub-cartao {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  text-align: left; cursor: pointer;
+  border: 1px solid var(--borda-suave); border-radius: var(--raio);
+  background: var(--superficie); color: var(--texto);
+  padding: 12px 14px; font-size: 0.88rem;
+}
+.hub-cartao strong { font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1rem; }
+.hub-cartao.ativo { border-color: var(--destaque); }
+.filtro-grupo-titulo { margin: 18px 0 4px; }
+.rigor-slider { width: 100%; max-width: 560px; }
+.rigor-linha { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.92rem; }
+.sim-texto { width: 100%; margin-top: 8px; }
+/* ===== Primeiro uso e busca universal (0.26.0) ===== */
+#primeiro-uso, #paleta {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 6vh 16px 16px;
+}
+.pu-caixa {
+  width: min(560px, 100%);
+  max-height: 86vh; overflow-y: auto;
+  background: var(--superficie);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  padding: 22px 26px;
+  box-shadow: var(--sombra);
+}
+.pu-caixa h3 { margin: 16px 0 6px; }
+.paleta-caixa {
+  width: min(560px, 100%);
+  background: var(--superficie);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  padding: 14px;
+  box-shadow: var(--sombra);
+}
+.paleta-lista { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.paleta-item {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  text-align: left; cursor: pointer;
+  border: 1px solid transparent; border-radius: var(--raio);
+  background: transparent; color: var(--texto);
+  padding: 8px 10px; font-size: 0.95rem;
+}
+.paleta-item.ativo { border-color: var(--destaque); background: var(--superficie-2); }
+.aviso-patch {
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  color: var(--destaque-forte);
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.contagem-liga {
+  margin-top: 10px;
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  color: var(--destaque-forte);
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+/* ===== Comparação com o mercado (Meu Equipamento 0.5.0) ===== */
+.cmp-resultado { margin-top: 10px; font-size: 0.9rem; }
+.cmp-titulo { font-family: var(--fonte-titulo); color: var(--destaque-forte); margin: 6px 0; }
+.cmp-linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--borda-suave);
+}
+.cmp-linha:last-of-type { border-bottom: none; }
+.cmp-valores { white-space: nowrap; font-weight: 700; }
+.cmp-acima { color: var(--destaque-forte); }
+.cmp-abaixo { color: var(--texto-fraco); }
+
+/* ===== Listas genericas de conteudo (Builds, Baú, guias) ===== */
+.cartao {
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+.cartao .nome { font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1.05rem; }
+.cartao .meta { color: var(--texto-fraco); font-size: 0.85rem; margin-top: 2px; }
+.cartao .acoes { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.cartao .acoes .btn { padding: 6px 12px; font-size: 0.85rem; }
+.lista-simples { margin: 6px 0 0; padding-left: 18px; line-height: 1.55; }
+.lista-simples li { margin-bottom: 4px; }
+.guia-bloco { margin-top: 16px; }
+.guia-bloco h3 { font-family: var(--fonte-titulo); color: var(--titulo-cor); margin: 0 0 6px; letter-spacing: 0.04em; }
+.guia-bloco p { line-height: 1.55; margin: 4px 0; }
+.campo-texto {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  padding: 9px 11px;
+  font-size: 0.95rem;
+}
+.linha-form { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.linha-form .campo-texto { flex: 1; min-width: 240px; }
+.filtro-cat { margin-top: 12px; }
+.filtro-cat .controles { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.filtro-cat input[type="color"] { width: 42px; height: 30px; padding: 0; border: 1px solid var(--borda-suave); background: var(--superficie); border-radius: var(--raio); cursor: pointer; }
+.filtro-cat input[type="number"] { width: 70px; }
+.filtro-cat select {
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  padding: 6px 8px;
+}
+
+/* Apoiar (0.10.0): modal de apoio com QR Pix */
+.modal-fundo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.modal-caixa {
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  max-width: 420px;
+  width: calc(100% - 48px);
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  padding: 22px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.modal-caixa h2 { margin-top: 0; }
+.qr-canvas {
+  background: #fff;
+  border-radius: var(--raio);
+  margin: 10px auto;
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.qr-nome { font-weight: 700; margin: 6px 0 2px; }
+.qr-chave { font-size: 0.85rem; opacity: 0.75; word-break: break-all; }
+.modal-fechar { margin-top: 14px; }
+
+/* ===== 0.11.2 — fidelidade ao jogo: sliders, degradê, arte e descrição ===== */
+/* Barras de arrastar como as das configurações do jogo: trilho fino escuro
+   e puxador em losango dourado facetado (desenho CSS nosso, sem asset do jogo) */
+html[data-theme="poe2"] input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+html[data-theme="poe2"] input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(180deg, #030304 0%, #14100a 60%, #2a2010 100%);
+  border: 1px solid #4a3a1e;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+html[data-theme="poe2"] input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -6px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f9e9b8 0%, #e6cc85 35%, #a37f36 68%, #d9ba72 100%);
+  border: 1px solid #5a471e;
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(201, 164, 92, 0.55), inset 0 0 3px rgba(74, 54, 14, 0.6);
+}
+html[data-theme="poe2"] input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: linear-gradient(180deg, #030304 0%, #14100a 60%, #2a2010 100%);
+  border: 1px solid #4a3a1e;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+html[data-theme="poe2"] input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f9e9b8 0%, #e6cc85 35%, #a37f36 68%, #d9ba72 100%);
+  border: 1px solid #5a471e;
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(201, 164, 92, 0.55), inset 0 0 3px rgba(74, 54, 14, 0.6);
+}
+/* Cartões de conteúdo com o mesmo degradê vertical dos painéis */
+html[data-theme="poe2"] .cartao,
+html[data-theme="poe2"] .equip-cartao {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 55%, rgba(219, 196, 146, 0.05) 100%);
+}
+/* Arte decorativa (arte original do Atlas) no topo da tela inicial,
+   com degradê escuro por cima para o título continuar legível */
+html[data-theme="poe2"] .hero {
+  position: relative;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-painel);
+  padding: 24px 18px 26px;
+  margin-bottom: 22px;
+  background-image:
+    linear-gradient(180deg, rgba(4, 5, 10, 0.38) 0%, rgba(4, 5, 10, 0.55) 52%, rgba(4, 5, 10, 0.9) 100%),
+    url("../assets/arte-menu.webp");
+  background-size: cover;
+  background-position: center 20%;
+  background-repeat: no-repeat;
+}
+/* Título da tela inicial em placa dourada sobre a arte, como os banners do jogo */
+html[data-theme="poe2"] .hero h1 {
+  display: inline-block;
+  background: linear-gradient(180deg, #f3dfa0 0%, #d9ba72 48%, #a37f36 88%, #c9a45c 100%);
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #241a08;
+  filter: none;
+  text-shadow: 0 1px 0 rgba(255, 244, 200, 0.45);
+  padding: 9px 36px;
+  border: 1px solid #6e5830;
+  border-radius: 3px;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 248, 214, 0.7), inset 0 -8px 14px rgba(90, 66, 20, 0.45), 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+/* 0.12.0: a faixa da arte saiu do topo do menu lateral — quem abre o
+   menu agora e o orbe grande com o nome embaixo (pedido do Weslley). */
+/* Caixa de descrição ao passar o mouse sobre uma opção (estilo do jogo) */
+#desc-opcao { display: none; }
+html[data-theme="poe2"] #desc-opcao.visivel {
+  display: block;
+  position: fixed;
+  z-index: 400;
+  padding: 12px 14px;
+  color: var(--texto);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  background-color: #0a0b10;
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 55%, rgba(219, 196, 146, 0.07) 100%);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-painel);
+  pointer-events: none;
+}
+
+/* ============ Animacoes globais (valem nos TRES temas) + seletor de tema ============ */
+/* Comportamento igual em poe2/escuro/claro; so as cores mudam (variaveis do tema). */
+.btn, .menu-item, .painel, .card, button { transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .12s ease, box-shadow .25s ease; }
+button:active, .btn:active { transform: translateY(1px); }
+#conteudo { animation: atlas-entrar .22s ease; }
+@keyframes atlas-entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* Botao de configuracoes (engrenagem): vida propria em qualquer tema */
+#btn-config svg, .btn-config svg { transition: transform .45s ease; }
+#btn-config:hover svg, .btn-config:hover svg { transform: rotate(40deg); }
+/* Apoiar com brilho suave pulsante (cores do tema) */
+@keyframes atlas-brilho { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,.00); } 50% { box-shadow: 0 0 14px 2px rgba(212,175,55,.35); } }
+.btn-apoiar, #btn-apoiar { animation: atlas-brilho 2.8s ease-in-out infinite; }
+/* Engrenagens de carregamento (desenho proprio em SVG inline, classe .engrenagens) */
+.engrenagens { display: inline-flex; gap: 2px; align-items: center; }
+.engrenagens svg { animation: atlas-girar 2.4s linear infinite; }
+.engrenagens svg.g2 { animation-duration: 1.7s; animation-direction: reverse; }
+@keyframes atlas-girar { to { transform: rotate(360deg); } }
+/* Janelinhas flutuantes (preco/DPS): entrada suave e troca de conteudo */
+.painel-flutuante { animation: atlas-entrar .22s ease; }
+.painel-flutuante .conteudo-painel { transition: opacity .18s ease; }
+/* Seletor de tema em caixinha (dropdown), estilo escuro com borda bronze */
+.select-tema { background: var(--fundo-input, #0b0e15); color: var(--texto, #e8e0c8); border: 1px solid var(--borda, #5c4a26); border-radius: 4px; padding: 7px 10px; font: inherit; min-width: 180px; cursor: pointer; }
+.select-tema:focus { outline: 2px solid var(--destaque, #c9a227); outline-offset: 1px; }
+.interruptor-anim { width: 20px; height: 20px; accent-color: var(--destaque, #c9a227); cursor: pointer; }
+/* DESATIVAR ANIMACOES: desligou, some tudo (global, todos os temas e paineis) */
+html.sem-animacoes *, html.sem-animacoes *::before, html.sem-animacoes *::after { animation: none !important; transition: none !important; }
+
+/* ============ 0.13.0 — Guias: abas, chips de objetivo, checklist ============ */
+.abas { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.aba {
+  background: var(--botao-fundo); color: var(--texto);
+  border: 1px solid var(--botao-borda); border-radius: var(--raio);
+  padding: 9px 18px; font-family: var(--fonte-titulo); font-size: 0.95rem;
+  letter-spacing: 0.03em; cursor: pointer; text-align: center;
+}
+.aba:hover { border-color: var(--destaque); }
+.aba.ativo { background: var(--menu-ativo-fundo); border-color: var(--destaque); color: var(--menu-ativo-texto); font-weight: 700; }
+.chips { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0 4px; }
+.chip {
+  background: var(--chip-fundo); color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 999px;
+  padding: 6px 14px; font-size: 0.88rem; cursor: pointer;
+}
+.chip:hover { border-color: var(--destaque); }
+.chip.ativo { background: var(--destaque); color: var(--destaque-texto, #14100a); border-color: var(--destaque); font-weight: 700; }
+.grade-mecanicas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+.mecanica .nome { font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1.02rem; }
+.selo {
+  display: inline-block; margin-top: 8px; padding: 3px 10px;
+  border: 1px solid var(--destaque); border-radius: 999px;
+  color: var(--destaque-forte); font-size: 0.76rem; letter-spacing: 0.04em;
+}
+.check-linha { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; line-height: 1.45; border-bottom: 1px solid var(--borda-suave); }
+.check-linha:last-child { border-bottom: none; }
+.check-linha input { margin-top: 3px; accent-color: var(--destaque); flex-shrink: 0; width: 17px; height: 17px; }
+.check-linha .selo { margin-top: 0; flex-shrink: 0; }
+.selo-ob { border-color: var(--destaque); color: var(--destaque-forte); font-weight: 700; }
+.selo-op { border-color: var(--borda); color: var(--texto-fraco); }
+
+/* ============ 0.14.0 — Builds: árvore, comparar ============ */
+.arvore-tela {
+  width: 100%; height: auto; display: block; margin-top: 12px;
+  border: 1px solid var(--borda); border-radius: var(--raio);
+  background: #0a0c10; cursor: grab;
+}
+.arvore-tela:active { cursor: grabbing; }
+.arvore-info { margin-top: 10px; line-height: 1.55; }
+.tabela-compare { border-collapse: collapse; margin-top: 12px; width: 100%; }
+.tabela-compare th, .tabela-compare td { border: 1px solid var(--borda-suave); padding: 7px 10px; text-align: left; }
+.tabela-compare th { font-family: var(--fonte-titulo); color: var(--destaque-forte); white-space: nowrap; }
+
+/* ============ 0.15.0 — Craft simulador ============ */
+.sim-lista-bases { width: 100%; margin-top: 10px; }
+.sim-item { margin-top: 14px; }
+.sim-mod { padding: 5px 0; border-bottom: 1px solid var(--borda-suave); line-height: 1.45; }
+.sim-mod:last-child { border-bottom: none; }
+.sim-grade-moedas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.moeda-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.moeda-icone { width: 30px; height: 30px; object-fit: contain; }
+.sim-log { margin-top: 12px; }
+.sim-log-linha { margin: 3px 0; color: var(--texto-fraco); font-size: 0.92rem; line-height: 1.45; }
+.sim-tabela-caixa { max-height: 330px; overflow-y: auto; margin-top: 16px; border: 1px solid var(--borda-suave); border-radius: var(--raio); padding: 10px 12px; }
+.sim-tabela-caixa h3 { font-family: var(--fonte-titulo); color: var(--titulo-cor); margin: 2px 0 6px; }
+
+/* ============ 0.16.0 — ícones e telas compactas ============ */
+/* 0.17.0: ícones grandes, de leitura de relance (padrão do inventário do jogo) */
+.icone-item {
+  width: 54px; height: 54px; object-fit: contain; flex-shrink: 0;
+  background: #07080c; border: 1px solid var(--borda-suave); border-radius: 4px; padding: 2px;
+}
+.sim-bases {
+  max-height: 360px; overflow-y: auto; margin-top: 10px;
+  border: 1px solid var(--borda-suave); border-radius: var(--raio);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 8px; padding: 10px;
+}
+.sim-base-celula {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 10px 6px 8px; background: var(--superficie);
+  border: 1px solid var(--borda-suave); border-radius: var(--raio);
+  color: var(--texto); cursor: pointer; text-align: center;
+}
+.sim-base-celula:hover { background: var(--superficie-alta); }
+.sim-base-celula.ativo { border-color: var(--destaque-forte); background: var(--menu-ativo-fundo); }
+.sim-base-celula .icone-item { width: 64px; height: 64px; }
+.sim-base-celula .sim-base-nome { font-size: 0.82rem; line-height: 1.25; }
+.sim-base-linha {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  padding: 9px 14px; background: transparent; border: none;
+  border-bottom: 1px solid var(--borda-suave); color: var(--texto);
+  cursor: pointer; text-align: left; font-size: 1.02rem;
+}
+.sim-base-linha:last-child { border-bottom: none; }
+.sim-base-linha:hover { background: var(--superficie-alta); }
+.sim-base-linha.ativo { background: var(--menu-ativo-fundo); }
+.sim-base-nome { flex: 1; }
+.sim-titulo { display: flex; align-items: center; gap: 10px; }
+.detalhes-bloco { margin-top: 16px; border: 1px solid var(--borda-suave); border-radius: var(--raio); padding: 10px 14px; }
+.detalhes-bloco > summary { cursor: pointer; font-family: var(--fonte-titulo); color: var(--destaque-forte); letter-spacing: 0.03em; padding: 4px 0; }
+.detalhes-bloco .painel { border: none; box-shadow: none; padding: 8px 0 0; background: transparent; }
+.moeda-btn { padding: 12px 18px; font-size: 1rem; }
+.moeda-icone { width: 44px; height: 44px; }
+.painel { padding: 20px 22px; }
+/* 0.17.0: respiro entre blocos empilhados e item simulado em destaque */
+#conteudo > * + * { margin-top: 18px; }
+.sim-titulo .icone-item { width: 68px; height: 68px; }
+.sim-grade-moedas { gap: 12px; }
+.detalhes-bloco > .painel { margin-top: 0; }
+
+/* ============ 0.18.0 — Craft por arrasto, ícones nas Builds, Farm completo ============ */
+/* Craft: a orbe se arrasta até o item (fantasma segue o cursor) */
+.moeda-btn { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.moeda-btn:active { cursor: grabbing; }
+.moeda-btn.segurando { border-color: var(--destaque-forte); box-shadow: 0 0 0 1px var(--destaque-forte), 0 0 14px rgba(201, 164, 92, 0.35); }
+.orbe-fantasma {
+  position: fixed; width: 58px; height: 58px; object-fit: contain;
+  transform: translate(-50%, -50%); pointer-events: none; z-index: 9999;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); opacity: 0.95;
+}
+.sim-item { transition: box-shadow 0.12s ease, border-color 0.12s ease; }
+.sim-item.alvo { border-color: var(--destaque-forte); box-shadow: 0 0 0 2px var(--destaque-forte), 0 0 22px rgba(201, 164, 92, 0.35); }
+
+/* Grades de ícones com nome (Builds e prêmios do Farm) */
+.icones-bloco { margin-top: 10px; }
+.icones-rotulo { font-family: var(--fonte-titulo); color: var(--titulo-cor); font-size: 0.95rem; margin: 6px 0; letter-spacing: 0.03em; }
+.icones-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.icone-celula {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 8px 4px 6px; background: var(--superficie);
+  border: 1px solid var(--borda-suave); border-radius: var(--raio); text-align: center;
+}
+.icone-celula .icone-item { width: 48px; height: 48px; }
+.icone-nome { font-size: 0.74rem; line-height: 1.2; color: var(--texto); }
+
+/* Farm: cartão de mecânica com ícone grande e detalhe recolhido */
+.mecanica-cab { display: flex; align-items: center; gap: 12px; }
+.mecanica-cab .nome { flex: 1; }
+.mecanica-cab .selo { margin-top: 0; flex-shrink: 0; }
+.mecanica-icone { width: 56px; height: 56px; }
+.mecanica-detalhe { margin-top: 10px; }
+.mecanica-detalhe > summary { cursor: pointer; color: var(--destaque-forte); font-family: var(--fonte-titulo); font-size: 0.92rem; letter-spacing: 0.03em; padding: 4px 0; }
+.mecanica-detalhe p { line-height: 1.5; }
+.mecanica-dica { color: var(--destaque-forte); font-size: 0.92rem; }
+
+/* ============ 0.18.1 — árvore contida, abas da Builds, régua de tamanhos ============ */
+/* A árvore vive numa caixa proporcional à aba (440px); tela cheia só
+   sob demanda, via :fullscreen no próprio contêiner. */
+.arvore-caixa {
+  position: relative; height: 440px; margin-top: 12px;
+  border: 1px solid var(--borda); border-radius: var(--raio);
+  background: #0a0c10; overflow: hidden;
+}
+.arvore-caixa:fullscreen { height: 100%; border: none; border-radius: 0; }
+.arvore-caixa .arvore-tela {
+  width: 100%; height: 100%; margin-top: 0;
+  border: none; border-radius: 0;
+}
+.arvore-zoom {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+}
+.arvore-zoom .btn { padding: 4px 10px; font-size: 0.85rem; background: rgba(10, 11, 16, 0.88); }
+.arvore-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.arvore-stat {
+  flex: 1 1 130px; padding: 8px 12px;
+  background: var(--superficie); border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.arvore-stat-rot { font-size: 0.78rem; color: var(--texto-fraco); text-transform: uppercase; letter-spacing: 0.06em; }
+.arvore-stat-val { font-size: 1.15rem; color: var(--destaque-forte); }
+.arvore-proximo {
+  margin-top: 12px; padding: 10px 14px; line-height: 1.55;
+  background: var(--superficie); border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+.arvore-proximo .btn { margin: 0 4px; padding: 3px 10px; font-size: 0.9rem; }
+.arvore-nivel { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.arvore-nivel input[type="range"] { flex: 1; accent-color: var(--destaque); }
+.builds-abas { display: flex; gap: 8px; margin-top: 16px; }
+.builds-aba.ativa { background: var(--menu-ativo-fundo); border-color: var(--destaque-forte); color: var(--destaque-forte); }
+.habilidade { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--borda-suave); }
+.habilidade:last-child { border-bottom: none; }
+.hab-suportes { display: flex; flex-wrap: wrap; gap: 8px; }
+.slot-lista { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
+.guia-passos { line-height: 1.55; }
+.guia-passos ol { margin: 8px 0 12px; padding-left: 22px; }
+.guia-passos li { margin: 5px 0; }
+
+/* ===== Abas no topo (0.27.0): menu como a tela de Opcoes do jogo ===== */
+#app #topbar { justify-content: flex-start; }
+#app #topbar .liga { margin-left: auto; }
+#app #menu {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 8px 14px 0;
+  background: color-mix(in srgb, var(--topo-fundo) var(--opacidade-painel), transparent);
+  border-bottom: 1px solid var(--borda);
+}
+#app #menu button {
+  flex: 1 1 auto;
+  text-align: center;
+  text-transform: uppercase;
+  background: var(--superficie);
+  border: 1px solid var(--borda-suave);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  color: var(--texto-fraco);
+  padding: 10px 14px;
+  font-family: var(--fonte-titulo);
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+#app #menu button:hover { background: var(--superficie-2); color: var(--texto); }
+#app #menu button.ativo {
+  background: var(--menu-ativo-fundo);
+  border-color: var(--destaque);
+  color: var(--menu-ativo-texto);
+  font-weight: 600;
+  box-shadow: inset 0 -3px 0 var(--destaque);
+}
+#app #conteudo { width: 100%; max-width: 1460px; margin: 0 auto; }
+
+/* ===== Builds: paper-doll da build (0.27.2, desenho do mapa 4.1) ===== */
+.doll-build .slot-doll { background: rgba(151, 128, 58, 0.30); border-color: rgba(198, 168, 92, 0.55); }
+.doll-build .slot-doll.vazio { background: rgba(151, 128, 58, 0.14); border-style: solid; opacity: 1; }
+.doll-coluna { width: max-content; margin: 0 auto; }
+.doll-fileira { display: flex; gap: 3px; justify-content: center; margin-top: 3px; }
+.doll-fileira .slot-doll { width: 48px; height: 48px; flex: none; }
+.armas-seletor { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 10px; }
+.armas-rotulo { font-size: 0.78rem; letter-spacing: 0.12em; color: var(--texto-fraco); }
+.armas-btn.ativa { background: var(--menu-ativo-fundo); border-color: var(--destaque-forte); color: var(--destaque-forte); }
+.joias-linha { display: flex; gap: 3px; flex-wrap: wrap; }
+.joias-linha .slot-doll { width: 48px; height: 48px; flex: none; background: rgba(151, 128, 58, 0.30); border-color: rgba(198, 168, 92, 0.55); }
+.hab-grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px 18px; }
+.hab-grupo { min-width: 0; }
+.hab-principal { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.hab-icone { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.hab-icone-sup { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.hab-sem-icone { display: inline-flex; align-items: center; justify-content: center; color: var(--texto-fraco); }
+span.hab-icone.hab-sem-icone { width: 24px; height: 24px; }
+span.hab-icone-sup.hab-sem-icone { width: 18px; height: 18px; }
+.hab-nome { font-weight: 700; color: var(--destaque-forte); }
+.hab-meta { color: var(--texto-fraco); font-size: 0.82rem; }
+.hab-sup { display: flex; align-items: center; gap: 7px; margin: 3px 0 0 8px; font-size: 0.92rem; }

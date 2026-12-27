@@ -1,0 +1,47 @@
+handlers IPC registrados: config:obter, config:salvar, config:migrar, captura:item, preco:consultar, preco:trade, equipamento:adicionar, equipamento:remover
+
+===== A1 besta rara (nomes PT) =====
+parser -> {"nome":"Núcleo da Prole","base":"Besta Gravada","classe":"Bestas","raridade":"Raro","aps":1.65,"ehArma":true}
+dps -> 268.95
+nomeBusca -> Núcleo da Prole
+preco:consultar -> {"ok":false}
+preco:trade payload -> {"nome":"Núcleo da Prole","base":"Besta Gravada","classe":"Bestas","raridade":"Raro","aps":1.65,"dpsTotal":268.95,"ilvl":null}
+preco:trade -> {"ok":true,"n":10,"total":3636,"mediana":0.9303192,"menor":0.9303192,"medianaDivine":0.002469,"nivel":"mesma categoria e DPS parecido (a partir de 85% do seu)"}
+RESULTADO: estimativa via trade
+
+===== A2 besta rara (nomes EN) =====
+parser -> {"nome":"Brood Core","base":"Engraved Crossbow","classe":"Bestas","raridade":"Raro","aps":1.65,"ehArma":true}
+dps -> 268.95
+nomeBusca -> Brood Core
+preco:consultar -> {"ok":false}
+preco:trade payload -> {"nome":"Brood Core","base":"Engraved Crossbow","classe":"Bestas","raridade":"Raro","aps":1.65,"dpsTotal":268.95,"ilvl":null}
+preco:trade -> {"ok":true,"n":10,"total":3636,"mediana":0.9303192,"menor":0.9303192,"medianaDivine":0.002469,"nivel":"mesma categoria e DPS parecido (a partir de 85% do seu)"}
+RESULTADO: estimativa via trade
+
+===== B1 Regal Orb (nome EN) =====
+parser -> {"nome":"Regal Orb","base":"","classe":"Moedas Empilháveis","raridade":"Moeda","aps":null,"ehArma":false}
+dps -> null
+nomeBusca -> Regal Orb
+preco:consultar -> {"ok":true,"nome":"Regal Orb","exalt":0.9303192,"divine":0.002469,"tipo":"Currency"}
+RESULTADO: preco via poe.ninja
+
+===== B2 Orbe Real (nome PT) =====
+parser -> {"nome":"Orbe Real","base":"","classe":"Moedas Empilháveis","raridade":"Moeda","aps":null,"ehArma":false}
+dps -> null
+nomeBusca -> Regal Orb
+preco:consultar -> {"ok":true,"nome":"Regal Orb","exalt":0.9303192,"divine":0.002469,"tipo":"Currency"}
+RESULTADO: preco via poe.ninja
+
+===== C1 Astramentis (cabecalho PT, nome EN, base PT) =====
+parser -> {"nome":"Astramentis","base":"Amuleto Estelar","classe":"Amuletos","raridade":"Único","aps":null,"ehArma":false}
+dps -> null
+nomeBusca -> Astramentis
+preco:consultar -> {"ok":true,"nome":"Astramentis","exalt":370.02,"divine":1.05,"tipo":"UniqueAccessories"}
+RESULTADO: preco via poe.ninja
+
+===== C2 Astramentis (tudo EN) =====
+parser -> {"nome":"Astramentis","base":"Stellar Amulet","classe":"Amulets","raridade":"Unique","aps":null,"ehArma":false}
+dps -> null
+nomeBusca -> Astramentis
+preco:consultar -> {"ok":true,"nome":"Astramentis","exalt":370.02,"divine":1.05,"tipo":"UniqueAccessories"}
+RESULTADO: preco via poe.ninja

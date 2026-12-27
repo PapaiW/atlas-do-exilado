@@ -1,0 +1,159 @@
+/* Painéis flutuantes do Atlas do Exilado (preço rápido, DPS, equipamento) */
+.corpo-painel { height: 100vh; overflow: hidden; }
+
+#painel-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: color-mix(in srgb, var(--superficie) 92%, transparent);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra-painel);
+}
+
+#painel-topo button { -webkit-app-region: no-drag; }
+.anuncio .an-travar { margin-top: 6px; padding: 3px 10px; font-size: 0.8rem; }
+.anuncio.travado { border-color: var(--destaque); background: var(--superficie-2); }
+.btn-trade { margin-top: 10px; }
+
+#painel-topo {
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--borda-suave);
+  background: var(--topo-fundo);
+  flex-shrink: 0;
+}
+
+#painel-titulo {
+  font-family: var(--fonte-titulo);
+  color: var(--titulo-cor);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.painel-acoes { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+.painel-acoes button {
+  background: var(--botao-fundo);
+  color: var(--texto);
+  border: 1px solid var(--botao-borda);
+  border-radius: var(--raio);
+  width: 28px;
+  height: 26px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.painel-acoes button:hover { border-color: var(--destaque); color: var(--destaque-forte); }
+
+#painel-conteudo { padding: 14px 16px; overflow-y: auto; flex: 1; }
+#painel-conteudo::-webkit-scrollbar { width: 8px; }
+#painel-conteudo::-webkit-scrollbar-thumb { background: var(--superficie-2); border-radius: 6px; }
+
+.item-nome {
+  font-family: var(--fonte-titulo);
+  color: var(--destaque-forte);
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+  margin: 0 0 2px;
+  text-align: center;
+}
+.item-base { text-align: center; color: var(--texto); margin: 0 0 4px; }
+.item-raridade { text-align: center; color: var(--texto-fraco); font-size: 0.85rem; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.1em; }
+
+.preco-grande {
+  text-align: center;
+  font-family: var(--fonte-titulo);
+  color: var(--destaque-forte);
+  font-size: 1.45rem;
+  margin: 10px 0 2px;
+}
+.preco-fonte { text-align: center; color: var(--texto-fraco); font-size: 0.8rem; margin: 0; }
+
+.dps-grande {
+  text-align: center;
+  font-family: var(--fonte-titulo);
+  color: var(--destaque-forte);
+  font-size: 2.5rem;
+  line-height: 1.1;
+  margin: 8px 0 2px;
+}
+.dps-rotulo { text-align: center; color: var(--texto-fraco); text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.78rem; margin: 0 0 10px; }
+
+.dps-linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--borda-suave);
+  font-size: 0.92rem;
+}
+.dps-linha:last-child { border-bottom: none; }
+.dps-linha .valor { font-weight: 700; color: var(--texto); white-space: nowrap; }
+.dps-linha .detalhe { color: var(--texto-fraco); font-size: 0.82rem; }
+
+.painel-msg { text-align: center; color: var(--texto-fraco); padding: 18px 8px; line-height: 1.5; }
+.painel-centro { text-align: center; margin-top: 12px; }
+
+.equip-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.equip-item {
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  padding: 8px 10px;
+}
+.equip-item .nome { font-family: var(--fonte-titulo); color: var(--destaque-forte); }
+.equip-item .meta { color: var(--texto-fraco); font-size: 0.8rem; }
+.equip-item .remover { float: right; }
+
+/* Painel de preço 0.4.0: checkboxes de modificadores e lista de anúncios */
+.secao-titulo {
+  font-family: var(--fonte-titulo);
+  color: var(--titulo-cor);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  margin: 14px 0 6px;
+}
+.mods-checks { margin-top: 2px; }
+.mod-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 4px 0;
+  font-size: 0.88rem;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.mod-check input { margin-top: 3px; accent-color: var(--destaque); flex-shrink: 0; }
+.anuncio {
+  border: 1px solid var(--borda-suave);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  padding: 7px 10px;
+  margin-bottom: 6px;
+}
+.an-preco { font-weight: 700; color: var(--destaque-forte); }
+.an-nome { font-size: 0.9rem; }
+.an-meta { color: var(--texto-fraco); font-size: 0.78rem; }
+
+/* 0.12.0: engrenagens de busca dentro do painel (a animacao e as
+   classes .engrenagens/.sem-animacoes vem do styles.css, carregado
+   junto; aqui so o tamanho/cor no contexto do painel) */
+.painel-msg .engrenagens, .preco-fonte .engrenagens { vertical-align: -4px; margin-right: 7px; }
+.engrenagens svg { width: 17px; height: 17px; color: var(--destaque); }
+.engrenagens svg.g2 { width: 13px; height: 13px; }
+
+/* Sobreposicao de captura de equipamento (0.30.0): paper-doll menor,
+   progresso, check da captura e a lista do que falta */
+.doll-mini { grid-template-columns: repeat(8, 36px); grid-auto-rows: 36px; gap: 3px; margin-top: 8px; }
+.doll-mini-fileira .slot-doll { width: 36px; height: 36px; }
+.slot-doll.slot-check { border-color: #57c46a; box-shadow: 0 0 0 2px rgba(87, 196, 106, 0.55) inset; }
+.equip-overlay-topo { text-align: center; font-family: var(--fonte-titulo); color: var(--titulo-cor); letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.85rem; }
+.equip-check { text-align: center; color: #6fce7e; font-weight: 700; margin-top: 6px; }
+.equip-erro { text-align: center; color: var(--texto-fraco); margin-top: 6px; font-size: 0.88rem; line-height: 1.4; }
+.equip-faltam { text-align: center; color: var(--texto-fraco); font-size: 0.82rem; margin-top: 10px; line-height: 1.45; }

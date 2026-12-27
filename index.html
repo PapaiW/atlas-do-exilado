@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="poe2">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas do Exilado</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="logo">
+        <img class="orbe" src="./assets/icone.png" alt="" aria-hidden="true" />
+        <div class="logo-texto">
+          <strong>Atlas do Exilado</strong>
+          <span>Path of Exile 2</span>
+        </div>
+      </div>
+      <label class="liga" data-desc="A liga em que você está jogando. Os preços são buscados no trade oficial desta liga — se trocar de liga no jogo, troque aqui também.">
+        Liga
+        <select id="liga">
+          <option selected>Conquerors of Wraeclast</option>
+          <option>HC Conquerors of Wraeclast</option>
+          <option>Standard</option>
+          <option>Hardcore</option>
+        </select>
+      </label>
+      <button id="btn-config" class="btn" type="button" title="Configurações" aria-label="Configurações"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="currentColor"><rect x="21.5" y="3" width="5" height="10" rx="1.2"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(45 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(90 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(135 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(180 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(225 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(270 24 24)"/><rect x="21.5" y="3" width="5" height="10" rx="1.2" transform="rotate(315 24 24)"/><circle cx="24" cy="24" r="12.5"/></g><circle cx="24" cy="24" r="6" style="fill: var(--topo-fundo, #0b0e15)"/></svg></button>
+      <button id="btn-apoiar" type="button">Apoiar</button>
+    </header>
+    <nav id="menu" aria-label="Seções do Atlas"></nav>
+    <main id="conteudo"></main>
+  </div>
+  <div id="aviso" class="aviso" hidden></div>
+  <script type="module" src="./src/main.mjs"></script>
+</body>
+</html>

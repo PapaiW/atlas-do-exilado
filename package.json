@@ -1,0 +1,28 @@
+{
+  "name": "atlas-do-exilado",
+  "version": "0.40.1",
+  "description": "Atlas do Exilado - companheiro para Path of Exile 2",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "dev": "vite",
+    "build": "vite build",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "br.com.papaiw.atlasdoexilado",
+    "productName": "Atlas do Exilado",
+    "directories": { "output": "release" },
+    "files": ["index.html", "src/**", "electron/**", "assets/**", "package.json"],
+    "extraResources": [{ "from": "tools/xinput/AtlasXInput.exe", "to": "AtlasXInput.exe" }],
+    "win": { "target": "nsis", "icon": "assets/icone.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true },
+    "publish": { "provider": "github", "owner": "PapaiW", "repo": "atlas-do-exilado" }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^24.13.3",
+    "vite": "^6.0.0"
+  }
+}

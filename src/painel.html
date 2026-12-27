@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="poe2">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas do Exilado</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./painel.css" />
+  <script>
+    // Tema e animacoes chegam pela URL (main.cjs passa ?tema=&anim=):
+    // anim=0 poe a classe sem-animacoes e some com TODAS as animacoes
+    // do painel tambem (opcao "Desativar animacoes" das Configuracoes).
+    (function () {
+      var q = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = q.get('tema') || 'poe2';
+      if (q.get('anim') === '0') document.documentElement.classList.add('sem-animacoes');
+    })();
+  </script>
+</head>
+<body class="corpo-painel painel-flutuante">
+  <div id="painel-app">
+    <header id="painel-topo">
+      <span id="painel-titulo">Atlas do Exilado</span>
+      <div class="painel-acoes">
+        <button id="btn-recapturar" type="button" title="Capturar de novo">&#8635;</button>
+        <button id="btn-fechar" type="button" title="Fechar">&#10005;</button>
+      </div>
+    </header>
+    <main id="painel-conteudo" class="conteudo-painel">
+      <p class="texto-fraco">Abrindo...</p>
+    </main>
+  </div>
+  <script type="module" src="./painel.mjs"></script>
+</body>
+</html>

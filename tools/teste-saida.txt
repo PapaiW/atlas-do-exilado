@@ -1,0 +1,12 @@
+core.primary = divine | rates = {"exalted":376.8,"chaos":25.02}
+Regal Orb primaryValue = 0.002469
+Regal Orb em Exalted = 0.9303
+taxas (Exalted por unidade) = {"exalted":1,"divine":376.8,"chaos":15.059952038369305,"alchemy":1.3105104,"regal":0.9303192}
+DPS do exemplo (87-172 @ 1.65) = 213.7
+busca nivel 1 (dps>=85%, aps>=1.49) -> status 200
+  total = 5259 | ids retornados = 50
+  fetch -> status 200
+  moeda sem taxa: transmute 1
+  precos (Exalted): 0.93, 0.93, 0.93, 0.93, 0.93, 0.93, 0.93, 0.93, 0.93
+  => n = 9 | menor = 0.93 | mediana = 0.93 Exalted
+RESULTADO: estimativa ok
