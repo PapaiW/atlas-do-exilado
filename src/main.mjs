@@ -313,7 +313,7 @@ function painelNoticias() {
   h.textContent = 'Notícias oficiais do Path of Exile 2';
   painel.appendChild(h);
   const caixa = document.createElement('div');
-  caixa.className = 'noticias-caixa';
+  caixa.className = 'feed-lista';
   const espera = document.createElement('p');
   espera.className = 'texto-fraco';
   espera.textContent = 'Carregando as notícias oficiais...';
@@ -352,22 +352,61 @@ function painelNoticias() {
         break;
       }
     }
-    for (const it of r.itens) {
-      const linha = document.createElement('div');
-      linha.className = 'noticia-linha';
-      linha.setAttribute('role', 'button');
-      linha.title = 'Abrir a notícia no navegador';
+    // 0.47.0 (diretriz 23): feed de verdade — cartoes largos,
+    // um por noticia, com imagem (a do proprio item do feed,
+    // quando ele traz uma; senao, a arte do Atlas como reserva
+    // — nunca imagem quebrada), data, resumo curto e o link
+    // para ler no site oficial. O primeiro cartao e o destaque.
+    r.itens.forEach((it, idx) => {
+      const cartao = document.createElement('article');
+      cartao.className = 'feed-cartao' + (idx === 0 ? ' destaque' : '');
+      const midia = document.createElement('div');
+      midia.className = 'feed-midia';
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = it.imagem || './assets/arte-menu.webp';
+      img.addEventListener('error', () => {
+        // Se a imagem da noticia falhar, troca uma unica vez
+        // pela arte do Atlas (e desfaz o display:none do
+        // ouvinte global anti-imagem-quebrada); se ate a arte
+        // falhar, a area da imagem some — nunca fica quebrada.
+        if (!img.dataset.reserva) {
+          img.dataset.reserva = '1';
+          img.src = './assets/arte-menu.webp';
+          img.style.display = '';
+        } else {
+          midia.style.display = 'none';
+        }
+      });
+      midia.appendChild(img);
+      cartao.appendChild(midia);
+      const corpo = document.createElement('div');
+      corpo.className = 'feed-corpo';
       const dt = it.data ? new Date(it.data) : null;
       const data = document.createElement('span');
-      data.className = 'noticia-data';
+      data.className = 'feed-data';
       data.textContent = dt && !isNaN(dt) ? dt.toLocaleDateString('pt-BR') : '';
-      const tit = document.createElement('span');
+      corpo.appendChild(data);
+      const tit = document.createElement('h3');
+      tit.className = 'feed-titulo';
       tit.textContent = it.titulo;
-      linha.appendChild(data);
-      linha.appendChild(tit);
-      linha.addEventListener('click', () => window.atlas.abrirUrl(it.link));
-      caixa.appendChild(linha);
-    }
+      corpo.appendChild(tit);
+      if (it.resumo) {
+        const res = document.createElement('p');
+        res.className = 'feed-resumo';
+        res.textContent = it.resumo;
+        corpo.appendChild(res);
+      }
+      const ler = document.createElement('a');
+      ler.className = 'feed-link';
+      ler.href = it.link;
+      ler.textContent = 'Ler no site oficial';
+      ler.addEventListener('click', (ev) => { ev.preventDefault(); window.atlas.abrirUrl(it.link); });
+      corpo.appendChild(ler);
+      cartao.appendChild(corpo);
+      caixa.appendChild(cartao);
+    });
     if (r.cache) {
       const p = document.createElement('p');
       p.className = 'texto-fraco';
@@ -420,7 +459,8 @@ function paginaInicio() {
   painelNovidades.appendChild(hN);
   const ul = document.createElement('ul');
   for (const texto of [
-    '0.46.0 — A aba Baú saiu do Atlas: o foco do aplicativo é o que você usa enquanto joga — preço rápido, DPS, seu equipamento, builds, filtros e guias. Os alertas de preço, o conversor de moedas e o histórico de preços continuam no Atlas e agora ficam na tela Início. Os atalhos de captura e de leitura do Baú foram removidos; os demais atalhos seguem os mesmos.',
+    '0.47.0 — Tela Início reorganizada: agora ela mostra só o essencial — seus atalhos, as novidades e, em destaque, o feed de notícias oficiais do Path of Exile 2, com cartões grandes, imagem, data e um resumo de cada notícia. As ferramentas de preço — Resumo da sessão, Alertas de preço, Conversor de moedas e Histórico de preços — mudaram de casa: ficam em Meu Equipamento, na aba interna "Sessão e preços". O painel de contagens da tela Início foi removido.',
+    '0.46.0 — A aba Baú saiu do Atlas: o foco do aplicativo é o que você usa enquanto joga — preço rápido, DPS, seu equipamento, builds, filtros e guias. Os alertas de preço, o conversor de moedas e o histórico de preços continuam no Atlas. Os atalhos de captura e de leitura do Baú foram removidos; os demais atalhos seguem os mesmos.',
     '0.45.0 — Rodada de confiabilidade, com os seus dados mais protegidos. Salvamento: se uma gravação falhar, o Atlas avisa em vez de confirmar o que não salvou; a importação de configurações confere os dados antes de aplicar; e trocar de liga com o salvamento falhando volta para a liga anterior. Equipamento: os totais contam só as peças da liga atual e ativas de verdade — o arco voltou a somar com a aljava, joias soltas não entram na soma e efeito de runa só conta quando é runa encaixada. Builds: importar do Path of Building mantém os conjuntos de itens e de habilidades separados, a comparação compara a variante escolhida (sem somar variantes) e o progresso marcado na árvore não se mistura mais entre builds com o mesmo nome. Filtros: desfazer um ajuste em lote volta o arquivo inteiro ao estado anterior ao lote (com opção de refazer), restaurar backup escolhe sempre o mais recente e o volume zero de uma categoria é respeitado também na gravação. Desempenho: a seção voltou a abrir inteira, com os perfis Qualidade, Equilibrado e Desempenho funcionando mesmo sem identificar o seu hardware. Atalhos: o Atlas só diz que uma tecla nova já está valendo quando o Windows confirma; se a tecla for recusada, ele volta para a anterior e confere de novo. Preços: trocar de liga não mistura mais mercados diferentes no histórico nem no resumo da sessão.',
     '0.43.0 — Construtor iniciante de Builds sem digitação: classe, ascendência e arma agora são listas oficiais do jogo (a ascendência acompanha a classe escolhida), cada build sugerida mostra a fonte e abre nela ou dentro do Atlas, e, quando nenhuma build salva combina, há atalhos para procurar builds no Mobalytics, no Maxroll e no poe.ninja. Na árvore de passivas, selecionar uma build acende o caminho dela sem linhas atravessando o mapa, e a barra de pontos preenche o caminho em ordem. No Guia da Campanha: novo filtro "Só opcionais" e o botão "Já concluí a campanha", que marca todas as recompensas como coletadas; o aviso de campanha agora só aparece dentro de área de campanha com recompensa pendente, e não mais ao abrir o aplicativo. Em Configurações, "Seu personagem" usa as mesmas listas oficiais e pode ser preenchido a partir de uma build salva; a densidade da tela agora se chama Espaçosa ou Enxuta; as opções das Configurações ficaram mais juntinhas; e os favoritos saíram da tela Início.',
     '0.42.0 — Correções de salvamento e de contas: se uma gravação no disco falhar, o Atlas avisa na tela e desfaz a alteração em vez de confirmar algo que se perderia ao reabrir. Na consulta de preço de itens com runas encaixadas, os efeitos das runas não entram mais na comparação: a busca compara os modificadores da própria peça. O volume do som de uma categoria de filtro agora pode ser zerado de verdade, e o aviso de campanha passa a encontrar o jogo mesmo quando ele é aberto depois do Atlas.',
@@ -488,11 +528,12 @@ function paginaInicio() {
   grade.appendChild(painelNovidades);
 
   conteudoEl.appendChild(grade);
-  conteudoEl.appendChild(painelResumoAtlas());
-  conteudoEl.appendChild(painelResumoSessao());
-  conteudoEl.appendChild(painelAlertasPreco());
-  conteudoEl.appendChild(painelConversor());
-  conteudoEl.appendChild(painelHistoricoPrecos());
+  // 0.47.0 (diretriz 23): a Inicio fica so com o banner, os
+  // atalhos, o Apoiar (botao no topo do app), as novidades e o
+  // feed de noticias. O painel de contagens "Resumo do seu
+  // Atlas" saiu do app; Resumo da sessao, Alertas de preco,
+  // Conversor e Historico de precos moram agora em Meu
+  // Equipamento, na aba interna "Sessao e precos".
   conteudoEl.appendChild(painelNoticias());
 }
 
@@ -925,6 +966,13 @@ function painelCorrigirPrimeiro(itens, tot) {
   return painel;
 }
 
+// 0.47.0 (diretriz 23): Meu Equipamento ganhou uma aba interna,
+// "Sessao e precos", com o Resumo da sessao, os Alertas de
+// preco, o Conversor e o Historico de precos (vieram da tela
+// Inicio). O estado fica fora da funcao para a aba escolhida
+// sobreviver as remontagens da tela (capturar/remover peca,
+// salvar ou remover alerta).
+let equipAbaAtual = 'pecas';
 function paginaEquipamento() {
   conteudoEl.innerHTML = '';
   const painel = document.createElement('div');
@@ -932,10 +980,37 @@ function paginaEquipamento() {
   const h = document.createElement('h1');
   h.textContent = 'Meu Equipamento';
   painel.appendChild(h);
+  const abasEq = document.createElement('div');
+  abasEq.className = 'builds-abas';
+  const abaPecas = document.createElement('button');
+  abaPecas.type = 'button';
+  abaPecas.className = 'btn builds-aba';
+  abaPecas.textContent = 'Peças';
+  const abaPrecos = document.createElement('button');
+  abaPrecos.type = 'button';
+  abaPrecos.className = 'btn builds-aba';
+  abaPrecos.textContent = 'Sessão e preços';
+  abasEq.appendChild(abaPecas);
+  abasEq.appendChild(abaPrecos);
+  painel.appendChild(abasEq);
+  const secaoPecas = document.createElement('div');
+  const secaoPrecos = document.createElement('div');
+  painel.appendChild(secaoPecas);
+  painel.appendChild(secaoPrecos);
+  function mostrarAbaEquip(qual) {
+    equipAbaAtual = qual;
+    const pecas = qual !== 'precos';
+    secaoPecas.style.display = pecas ? '' : 'none';
+    secaoPrecos.style.display = pecas ? 'none' : '';
+    abaPecas.classList.toggle('ativa', pecas);
+    abaPrecos.classList.toggle('ativa', !pecas);
+  }
+  abaPecas.addEventListener('click', () => mostrarAbaEquip('pecas'));
+  abaPrecos.addEventListener('click', () => mostrarAbaEquip('precos'));
   const intro = document.createElement('p');
   intro.className = 'texto-fraco';
   intro.textContent = 'Capture as peças que você está usando: passe o mouse sobre a peça no jogo e clique em Capturar peça (ou use o atalho ' + nomeTecla('equipamento') + '). As peças ficam salvas aqui.';
-  painel.appendChild(intro);
+  secaoPecas.appendChild(intro);
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn';
@@ -957,14 +1032,14 @@ function paginaEquipamento() {
     mostrarAviso('Peça salva: ' + item.nome);
     if (secaoAtual === 'equipamento') paginaEquipamento();
   });
-  painel.appendChild(btn);
+  secaoPecas.appendChild(btn);
 
   const grade = document.createElement('div');
   grade.className = 'equip-grade';
   const itens = config.equipamentos || [];
-  painel.appendChild(montarPaperDoll(itens));
+  secaoPecas.appendChild(montarPaperDoll(itens));
   if (itens.length) {
-    painel.appendChild(painelCorrigirPrimeiro(itens, somarTotais(itens)));
+    secaoPecas.appendChild(painelCorrigirPrimeiro(itens, somarTotais(itens)));
   }
   if (!itens.length) {
     const p = document.createElement('p');
@@ -1096,9 +1171,14 @@ function paginaEquipamento() {
     const hTodas = document.createElement('h2');
     hTodas.textContent = 'Todas as peças capturadas';
     hTodas.style.marginTop = '22px';
-    painel.appendChild(hTodas);
+    secaoPecas.appendChild(hTodas);
   }
-  painel.appendChild(grade);
+  secaoPecas.appendChild(grade);
+  secaoPrecos.appendChild(painelResumoSessao());
+  secaoPrecos.appendChild(painelAlertasPreco());
+  secaoPrecos.appendChild(painelConversor());
+  secaoPrecos.appendChild(painelHistoricoPrecos());
+  mostrarAbaEquip(equipAbaAtual);
   conteudoEl.appendChild(painel);
   if (!iconesMapa) carregarIcones().then(() => { if (secaoAtual === 'equipamento') paginaEquipamento(); });
 }
@@ -5425,27 +5505,6 @@ function paginaVisaoGeral() {
   conteudoEl.appendChild(painel);
 }
 
-// A antiga Visao Geral, absorvida pela Inicio (0.27.0): um resumo
-// compacto do que esta configurado e guardado no Atlas.
-function painelResumoAtlas() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h2');
-  h.textContent = 'Resumo do seu Atlas';
-  painel.appendChild(h);
-  const linhas = [
-    'Versão ' + (window.atlas ? window.atlas.versao : '—') + ' · Liga: ' + config.liga + ' · Tema: ' + config.tema + ' · texto ' + config.fonte + '%',
-    'Peças em Meu Equipamento: ' + (config.equipamentos || []).length + ' · Builds salvas: ' + (config.builds || []).length
-  ];
-  for (const l of linhas) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = l;
-    painel.appendChild(p);
-  }
-  return painel;
-}
-
 function painelResumoSessao() {
   const painel = document.createElement('div');
   painel.className = 'painel';
@@ -5463,13 +5522,14 @@ function painelResumoSessao() {
   btnZerar.addEventListener('click', async () => {
     config.sessaoZeradaEm = Date.now();
     await salvarConfig();
-    paginaInicio();
+    equipAbaAtual = 'precos';
+    paginaEquipamento();
   });
   painel.appendChild(btnZerar);
   (async () => {
     let hist = null;
     try { hist = await window.atlas.historicoPrecos(); } catch {}
-    if (!hist || secaoAtual !== 'inicio') return;
+    if (!hist || secaoAtual !== 'equipamento' || !corpo.isConnected) return;
     const desde = Math.max(hist.inicioSessao || 0, config.sessaoZeradaEm || 0);
     const entradas = (hist.entradas || []).filter((e) => e.quando >= desde);
     if (!entradas.length) { corpo.textContent = 'Nenhum item precificado nesta sessão ainda. Use a tecla de preço sobre um item no jogo.'; return; }
@@ -5540,7 +5600,7 @@ function painelAlertasPreco() {
     btnX.type = 'button';
     btnX.className = 'btn';
     btnX.textContent = 'Remover';
-    btnX.addEventListener('click', async () => { config.alertas.splice(i, 1); await salvarConfig(); paginaInicio(); });
+    btnX.addEventListener('click', async () => { config.alertas.splice(i, 1); await salvarConfig(); equipAbaAtual = 'precos'; paginaEquipamento(); });
     linha.appendChild(btnX);
     painel.appendChild(linha);
   }
@@ -5587,7 +5647,8 @@ function painelAlertasPreco() {
     config.alertas.push({ nome: selMoeda.value, condicao: selCond.value, valor, moedaRef: selRef.value, ultimoAviso: 0 });
     await salvarConfig();
     mostrarAviso('Alerta criado. Use "Verificar agora" ou deixe o Atlas aberto.');
-    paginaInicio();
+    equipAbaAtual = 'precos';
+    paginaEquipamento();
   });
   form.appendChild(btnAdd);
   const btnVer = document.createElement('button');
@@ -5698,7 +5759,7 @@ function painelHistoricoPrecos() {
   (async () => {
     let hist = null;
     try { hist = await window.atlas.historicoPrecos(); } catch {}
-    if (secaoAtual !== 'inicio') return;
+    if (secaoAtual !== 'equipamento' || !corpo.isConnected) return;
     const entradas = ((hist && hist.entradas) || []).slice(-15).reverse();
     corpo.innerHTML = '';
     if (!entradas.length) {

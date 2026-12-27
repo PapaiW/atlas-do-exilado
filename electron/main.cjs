@@ -5,7 +5,7 @@ const { exec, spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
 
 const RAIZ = path.join(__dirname, '..');
-const VERSAO = '0.46.0';
+const VERSAO = '0.47.0';
 const ICONE = path.join(RAIZ, 'assets', 'icone.ico');
 
 const PADRAO = {
@@ -1870,7 +1870,19 @@ function parseRss(xml) {
     const titulo = limpa((b.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/) || [])[1]);
     const link = String((b.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '').trim();
     const data = String((b.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '').trim();
-    if (titulo && /^https:\/\//i.test(link)) itens.push({ titulo, link, data });
+    if (!titulo || !/^https:\/\//i.test(link)) continue;
+    // 0.47.0 (feed da Inicio): resumo curto a partir do texto da
+    // descricao do item (sem tags e sem o link "Ler Mais") e a
+    // imagem do proprio item, quando o feed trouxer uma
+    // (media:content, enclosure ou img na descricao). O RSS
+    // oficial atual nao traz imagem por item — nesses casos a
+    // tela usa a arte do proprio Atlas como reserva.
+    const descBruta = String((b.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/) || [])[1] || '');
+    let imagem = '';
+    const mImg = b.match(/<media:content[^>]*url="([^"]+)"/i) || b.match(/<enclosure[^>]*url="([^"]+)"/i) || descBruta.match(/<img[^>]*src="([^"]+)"/i);
+    if (mImg && /^https:\/\//i.test(mImg[1])) imagem = mImg[1];
+    const resumo = limpa(descBruta.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/Ler Mais\.?$/i, '').trim().slice(0, 320);
+    itens.push({ titulo, link, data, resumo, imagem });
   }
   return itens;
 }
