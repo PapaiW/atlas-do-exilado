@@ -26,8 +26,89 @@ function normalizarSecao(id) {
 const ACOES = [
   { id: 'preco', nome: 'Preço rápido' },
   { id: 'dps', nome: 'DPS da arma' },
-  { id: 'equipamento', nome: 'Meu Equipamento' }
+  { id: 'equipamento', nome: 'Meu Equipamento' },
+  { id: 'bau', nome: 'Captura do Baú' },
+  { id: 'bauLeitura', nome: 'Leitura em massa do Baú' }
 ];
+
+// ===== Listas oficiais do jogo (0.43.0) =====
+// Classes e ascendencias do Path of Exile 2 (versao 1.0): nomes em
+// portugues como aparecem no jogo (poe2db.tw/pt, que espelha a
+// localizacao oficial), conferidos um a um contra o export oficial
+// da arvore da GGG (grindinggear/poe2-skilltree-export), que traz
+// os nomes em ingles — por isso cada entrada guarda PT e EN: as
+// builds salvas guardam a classe em ingles (ex.: "Mercenary ·
+// Tactician", vinda do Path of Building) e a comparacao aceita os
+// dois. Classes sem nenhuma ascendencia lancada (Marauder e
+// Templar, que aparecem no export como reserva, sem ascendencia)
+// NAO entram: nao da para jogar com elas na 1.0.
+const CLASSES_ASC = [
+  { pt: 'Guerreiro', en: 'Warrior', asc: [{ pt: 'Titã', en: 'Titan' }, { pt: 'Arauto da Guerra', en: 'Warbringer' }, { pt: 'Ferreiro de Kitava', en: 'Smith of Kitava' }] },
+  { pt: 'Patrulheira', en: 'Ranger', asc: [{ pt: 'Atiradora', en: 'Deadeye' }, { pt: 'Desbravadora', en: 'Pathfinder' }] },
+  { pt: 'Caçadora', en: 'Huntress', asc: [{ pt: 'Amazona', en: 'Amazon' }, { pt: 'Andarilha Espiritual', en: 'Spirit Walker' }, { pt: 'Ritualista', en: 'Ritualist' }] },
+  { pt: 'Sombra', en: 'Shadow', asc: [{ pt: 'Assassino', en: 'Assassin' }, { pt: 'Infiltrador', en: 'Infiltrator' }] },
+  { pt: 'Monge', en: 'Monk', asc: [{ pt: 'Artista Marcial', en: 'Martial Artist' }, { pt: 'Invocador', en: 'Invoker' }, { pt: 'Acólito de Chayula', en: 'Acolyte of Chayula' }] },
+  { pt: 'Bruxa', en: 'Witch', asc: [{ pt: 'Infernalista', en: 'Infernalist' }, { pt: 'Maga Sangrenta', en: 'Blood Mage' }, { pt: 'Necromante', en: 'Lich' }, { pt: 'Lich Abissal', en: 'Abyssal Lich' }] },
+  { pt: 'Feiticeira', en: 'Sorceress', asc: [{ pt: 'Tempesta', en: 'Stormweaver' }, { pt: 'Cronomante', en: 'Chronomancer' }, { pt: 'Discípula de Varashta', en: 'Disciple of Varashta' }] },
+  { pt: 'Mercenário', en: 'Mercenary', asc: [{ pt: 'Estrategista', en: 'Tactician' }, { pt: 'Caçador de Bruxas', en: 'Witchhunter' }, { pt: 'Legionário Gemante', en: 'Gemling Legionnaire' }] },
+  { pt: 'Duelista', en: 'Duelist', asc: [{ pt: 'Mestre de Armas', en: 'Master at Arms' }, { pt: 'Cavaleiro', en: 'Knight' }] },
+  { pt: 'Druida', en: 'Druid', asc: [{ pt: 'Oráculo', en: 'Oracle' }, { pt: 'Xamã', en: 'Shaman' }] }
+];
+// Tipos de arma do jogo: as classes de item de arma do catalogo
+// oficial do trade (br.pathofexile.com/api/trade2/data/filters),
+// nos nomes em portugues que o proprio Atlas ja usa para as
+// classes de item (CLASSES_PT_EN). Agregados do catalogo
+// ("qualquer arma" e afins) nao entram — a lista e de tipos
+// concretos de arma.
+const ARMAS_JOGO = ['Bestas', 'Arcos', 'Varinhas', 'Cetros', 'Bordões', 'Lanças', 'Cajados', 'Adagas', 'Maças de Uma Mão', 'Espadas de Uma Mão', 'Maças de Duas Mãos', 'Espadas de Duas Mãos', 'Machados de Uma Mão', 'Machados de Duas Mãos', 'Garras', 'Manguais', 'Talismãs'];
+
+function normTxt(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function entradaClasse(valor) {
+  const n = normTxt(valor);
+  if (!n) return null;
+  return CLASSES_ASC.find((c) => normTxt(c.pt) === n || normTxt(c.en) === n) || null;
+}
+function textoVarianteBuild(v) {
+  const partes = [(v && v.nome) || ''];
+  for (const it of ((v && v.itens) || [])) {
+    if (typeof it === 'string') partes.push(it);
+    else if (it) partes.push([it.nome, it.base, it.classe].filter(Boolean).join(' '));
+  }
+  for (const g of ((v && v.gemas) || [])) {
+    if (typeof g === 'string') partes.push(g);
+    else if (g) partes.push(g.nome || '');
+  }
+  return partes.join(' ');
+}
+const ARMAS_EXTRAS = { 'Cajados': [' staff'] };
+function candidatosArma(armaPt) {
+  const en = CLASSES_PT_EN[armaPt] || '';
+  const base = [armaPt, en, armaPt.replace(/s$/, ''), en.replace(/s$/, '')].map(normTxt).filter(Boolean);
+  return base.concat(ARMAS_EXTRAS[armaPt] || []);
+}
+function buildUsaArma(b, armaPt) {
+  if (!armaPt) return false;
+  const cands = candidatosArma(armaPt);
+  for (const v of ((b && b.variantes) || [])) {
+    const t = normTxt(textoVarianteBuild(v));
+    if (cands.some((c) => t.includes(c))) return true;
+  }
+  return false;
+}
+function armaDaBuild(b) {
+  for (const arma of ARMAS_JOGO) if (buildUsaArma(b, arma)) return arma;
+  return '';
+}
+function nomeFonteBuild(b) {
+  const url = (b && (b.origem || b.url)) || '';
+  if (!url) return (b && b.fonte) || 'código/texto colado';
+  let host = '';
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+  const mapa = { 'mobalytics.gg': 'Mobalytics', 'maxroll.gg': 'Maxroll', 'poe.ninja': 'poe.ninja', 'poe2.ninja': 'poe.ninja', 'poe2db.tw': 'poe2db', 'pobb.in': 'pobb.in', 'pob.codes': 'pob.codes' };
+  return mapa[host] || (b.fonte || host || 'link');
+}
 
 let config = {
   tema: 'poe2',
@@ -35,7 +116,7 @@ let config = {
   fonte: 100,
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
-  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
+  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W', bau: 'F8', bauLeitura: 'F7' },
   apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
   equipamentos: []
 };
@@ -86,6 +167,13 @@ async function carregarLigas() {
 function capturaTecla(ativa) {
   if (window.atlas && window.atlas.capturaTecla) { try { window.atlas.capturaTecla(ativa); } catch {} }
 }
+// B15 (auditoria 2): atalho so esta 'valendo' com confirmacao
+// POSITIVA do processo principal (estado === true). Excecao,
+// estado vazio ou 'nao falso' NAO contam como prova — a regra
+// antiga comecava otimista e anunciava sucesso sem prova.
+async function confirmarRegistroAtalho(acao) {
+  try { const est = await window.atlas.estadoAtalhos(); return !!(est && est[acao] === true); } catch { return false; }
+}
 const btnConfigEl = document.getElementById('btn-config');
 if (btnConfigEl) btnConfigEl.addEventListener('click', () => irPara('configuracoes'));
 
@@ -99,6 +187,12 @@ function diferencaConfig() {
   }
   return diff;
 }
+// B39 (auditoria 2): devolve true SOMENTE quando o processo
+// principal confirmou a gravacao (ou quando nao havia nada para
+// salvar). Quem anuncia sucesso, limpa rascunho ou troca a
+// selecao efetiva PRECISA conferir este retorno — antes, a
+// rejeicao era engolida aqui e o chamador confirmava em seguida
+// ('Liga salva' depois do aviso de falha).
 async function salvarConfig() {
   if (window.atlas) {
     const diff = diferencaConfig();
@@ -106,10 +200,15 @@ async function salvarConfig() {
       try {
         config = await window.atlas.salvarConfig(diff);
         configRemota = JSON.parse(JSON.stringify(config));
-      } catch { mostrarAviso('Não consegui salvar suas configurações agora; tento de novo na próxima mudança.'); }
+      } catch {
+        mostrarAviso('Não consegui salvar suas configurações agora; tento de novo na próxima mudança.');
+        aplicarConfig();
+        return false;
+      }
     }
     aplicarConfig();
   }
+  return true;
 }
 
 function aplicarConfig() {
@@ -324,6 +423,13 @@ function paginaInicio() {
   painelNovidades.appendChild(hN);
   const ul = document.createElement('ul');
   for (const texto of [
+    '0.45.0 — Rodada de confiabilidade, com os seus dados mais protegidos. Baú: a leitura em massa das moedas ficou mais criteriosa — número sem certeza não entra como certo (vai para a revisão), slot vazio só é marcado vazio com prova, e quatro moedas que podiam aparecer trocadas na leitura voltaram ao lugar certo; o que você digita na revisão não é apagado por uma leitura nova, cada revisão pertence à liga em que foi feita e quantidade inválida não vira mais zero. Salvamento: se uma gravação falhar, o Atlas avisa em vez de confirmar o que não salvou; a importação de configurações confere os dados antes de aplicar; e trocar de liga com o salvamento falhando volta para a liga anterior. Equipamento: os totais contam só as peças da liga atual e ativas de verdade — o arco voltou a somar com a aljava, joias soltas não entram na soma e efeito de runa só conta quando é runa encaixada. Builds: importar do Path of Building mantém os conjuntos de itens e de habilidades separados, a comparação compara a variante escolhida (sem somar variantes) e o progresso marcado na árvore não se mistura mais entre builds com o mesmo nome. Filtros: desfazer um ajuste em lote volta o arquivo inteiro ao estado anterior ao lote (com opção de refazer), restaurar backup escolhe sempre o mais recente e o volume zero de uma categoria é respeitado também na gravação. Desempenho: a seção voltou a abrir inteira, com os perfis Qualidade, Equilibrado e Desempenho funcionando mesmo sem identificar o seu hardware. Atalhos: o Atlas só diz que uma tecla nova já está valendo quando o Windows confirma; se a tecla for recusada, ele volta para a anterior e confere de novo. Preços: trocar de liga não mistura mais mercados diferentes no histórico nem no resumo da sessão, e, quando a consulta de um item do Baú falha, o valor antigo sai da soma.',
+    '0.44.1 — Baú: as leituras em massa agora se somam. Com a revisão de uma leitura aberta, apertar a tecla de leitura de novo (em outra aba do baú, por exemplo) acrescenta os novos números à mesma revisão, sem apagar o que a leitura anterior já tinha colocado nem o que você digitou — confirmar grava o acumulado, e o que nenhuma leitura cobriu mantém o valor que já estava na tabela. Se a tecla for apertada fora da aba de moedas, o Atlas avisa que não encontrou a aba, em vez de inventar números. Os ícones das moedas Maior e Perfeita voltaram: como no jogo, elas usam a mesma arte da moeda base, com o nível em algarismo romano no cantinho do ícone (II para Maior, III para Perfeita). E o tamanho dos ícones das moedas agora acompanha a tela de quem usa o Atlas: em telas maiores eles crescem na proporção; em telas menores, ficam proporcionais — sem quebrar o layout.',
+    '0.44.0 — O Baú ganhou a leitura em massa das moedas: com a aba de moedas aberta no jogo, uma tecla fotografa a tela e lê as quantidades de todas as moedas de uma vez. A leitura abre para revisão antes de valer: as quantidades podem ser corrigidas, o que ficou incerto aparece marcado para conferir e o que não deu para ler fica como pendência para digitar manualmente — nada entra na tabela sem confirmação. A tecla padrão é F7 e pode ser trocada em Configurações → Atalhos; a captura pilha por pilha e a edição manual de quantidades continuam disponíveis.',
+    '0.43.1 — A tecla padrão da captura do Baú mudou de Alt+B para F8: o Alt+B abria a busca dentro do jogo e a leitura do baú não acontecia. Quem já trocou essa tecla em Configurações → Atalhos continua com a sua.',
+    '0.43.0 — Construtor iniciante de Builds sem digitação: classe, ascendência e arma agora são listas oficiais do jogo (a ascendência acompanha a classe escolhida), cada build sugerida mostra a fonte e abre nela ou dentro do Atlas, e, quando nenhuma build salva combina, há atalhos para procurar builds no Mobalytics, no Maxroll e no poe.ninja. O Baú ganhou atalho próprio de captura (padrão Alt+B, trocável em Configurações → Atalhos) para capturar pilhas e itens com o jogo na frente. Na árvore de passivas, selecionar uma build acende o caminho dela sem linhas atravessando o mapa, e a barra de pontos preenche o caminho em ordem. No Guia da Campanha: novo filtro "Só opcionais" e o botão "Já concluí a campanha", que marca todas as recompensas como coletadas; o aviso de campanha agora só aparece dentro de área de campanha com recompensa pendente, e não mais ao abrir o aplicativo. Em Configurações, "Seu personagem" usa as mesmas listas oficiais e pode ser preenchido a partir de uma build salva; a densidade da tela agora se chama Espaçosa ou Enxuta; as opções das Configurações ficaram mais juntinhas; e os favoritos saíram da tela Início.',
+    '0.42.0 — Correções de salvamento e de contas: se uma gravação no disco falhar, o Atlas avisa na tela e desfaz a alteração em vez de confirmar algo que se perderia ao reabrir. No Baú, consultar o preço do mesmo item várias vezes não soma o valor repetido nos totais — vale uma vez por item. Na consulta de preço de itens com runas encaixadas, os efeitos das runas não entram mais na comparação: a busca compara os modificadores da própria peça. O volume do som de uma categoria de filtro agora pode ser zerado de verdade, e o aviso de campanha passa a encontrar o jogo mesmo quando ele é aberto depois do Atlas.',
+    '0.41.0 — Melhorias visuais: no tema Claro, os menus de escolha das Configurações (Tema, Como você joga, Densidade da tela) voltaram a ser legíveis, e as abas e botões ganharam contorno visível em todos os temas, sem precisar clicar para enxergar. A cor de destaque agora acompanha o tema escolhido. Nas Dicas de Farm, o selo "Bom começo para seu objetivo" não transborda mais do cartão. No Guia da Campanha, abrir um ato fecha o anterior automaticamente — um ato aberto por vez.',
     '0.40.1 — Correções: o botão "Mover para a liga atual" (Configurações → Seus dados) agora remarca os itens para a liga atual e a remarcação fica salva ao fechar e reabrir o Atlas. A aba Builds passa a abrir exibindo apenas a seção Árvore; a seção Habilidades e Equipamentos aparece ao selecionar a aba correspondente.',
     '0.40.0 — Ao trocar de aba, a tela volta sempre ao topo — antes, a posição de rolagem da aba anterior podia ser mantida. Arquivos de build excessivamente grandes passaram a ser recusados na importação com um aviso, em vez de travar o aplicativo.',
     '0.39.0 — Ao fechar a janela principal, o Atlas é encerrado por completo; ao abri-lo novamente, a janela é restaurada ou recriada. Atalhos novos só entram em vigor depois que o Windows confirma o registro da tecla: se ela já estiver em uso por outro programa, o Atlas avisa e mantém a tecla anterior, e a mesma tecla não pode ser atribuída a duas ações. A rolagem das janelinhas de preço e DPS não é mais duplicada quando o painel está em foco.',
@@ -388,7 +494,6 @@ function paginaInicio() {
   grade.appendChild(painelNovidades);
 
   conteudoEl.appendChild(grade);
-  conteudoEl.appendChild(painelFavoritos());
   conteudoEl.appendChild(painelResumoAtlas());
   conteudoEl.appendChild(painelResumoSessao());
   conteudoEl.appendChild(painelLucro());
@@ -510,31 +615,65 @@ function baseEfetiva(item) {
   if (item.base) return item.base;
   return derivarBaseMagica(item.texto, item.nome) || '';
 }
+// Familia da mao secundaria (B38, auditoria 2): aljava NAO e
+// escudo. A aljava so funciona com arco; escudo e foco pedem
+// arma de uma mao; besta, cajado e bordao nao aceitam mao
+// secundaria nenhuma. A grade mostra a peca capturada de
+// qualquer jeito; quem decide se ela SOMA e offhandAtiva.
+function familiaOffhand(item) {
+  const c = normIcone((item && item.classe) || '');
+  if (/quiver|aljava/.test(c)) return 'aljava';
+  if (/shield|buckler|escudo|broque/.test(c)) return 'escudo';
+  if (/foci|foco/.test(c)) return 'foco';
+  return '';
+}
+function ehArco(item) {
+  return /^(arcos|bows)$/.test(normIcone((item && item.classe) || ''));
+}
+// A arma impede QUALQUER mao secundaria? (besta, cajado, bordao
+// e armas de duas maos pelo texto). Arco e duas maos no texto
+// do jogo, mas aceita aljava — por isso fica fora daqui.
+function armaSemOffhand(item) {
+  return !!item && ehDuasMaos(item) && !ehArco(item);
+}
+function offhandAtiva(armaItem, offItem) {
+  if (!offItem) return false;
+  if (!armaItem) return true; // captura um a um: sem a arma capturada ainda, nao exclui
+  const fam = familiaOffhand(offItem);
+  if (ehArco(armaItem)) return fam === 'aljava';
+  if (armaSemOffhand(armaItem)) return false;
+  return fam !== 'aljava'; // arma de uma mao: escudo/foco sim, aljava nao
+}
 // Pecas ATIVAS (A21): as que ocupam slot no paper-doll, com a
 // MESMA regra de ocupacao dele (grupos anel/frasco/patua, a
-// primeira que chega fica com o slot), mais as joias capturadas
-// (elas tem fileira propria e os bonus valem). Peca reserva alem
-// do slot NAO soma. Com arma de duas maos, a mao secundaria nao
-// esta equipada no jogo — tambem fica fora da soma.
+// primeira que chega fica com o slot). Peca reserva alem do
+// slot NAO soma. B21 (auditoria 2): peca de OUTRA LIGA nao
+// soma (a lista pode guardar pecas de ligas diferentes; sem
+// liga registrada, a peca fica — nao da para provar que e de
+// outra) e JOIA da lista nao soma: joia so vale encaixada na
+// arvore, e o Atlas nao sabe o encaixe das joias capturadas
+// na lista — elas continuam VISIVEIS na fileira propria.
+// B38: a mao secundaria soma so quando e compativel com a
+// arma (offhandAtiva) — arco nao perde mais a aljava, e besta
+// nao ganha escudo que o jogo nao deixa equipar.
 function pecasAtivas(itens) {
   const grupos = { anel: ['anel1', 'anel2'], frasco: ['frasco1', 'frasco2'], patua: ['patua1', 'patua2', 'patua3'] };
   const ocupados = {};
-  const joias = [];
   (itens || []).forEach((item, i) => {
+    if (item && item.liga && typeof config !== 'undefined' && config && config.liga && item.liga !== config.liga) return;
     const base = slotDaPeca(item.classe);
-    if (!base) return;
-    if (base === 'joia') { joias.push({ item, i }); return; }
+    if (!base || base === 'joia') return;
     const destinos = grupos[base] || [base];
     for (const d of destinos) { if (!ocupados[d]) { ocupados[d] = { item, i }; break; } }
   });
   const armaOc = ocupados.arma;
-  const duasMaos = !!(armaOc && ehDuasMaos(armaOc.item));
+  const offOc = ocupados.escudo;
   const ativas = [];
   for (const slot of Object.keys(ocupados)) {
-    if (slot === 'escudo' && duasMaos) continue;
+    if (slot === 'escudo' && !offhandAtiva(armaOc ? armaOc.item : null, offOc ? offOc.item : null)) continue;
     ativas.push(ocupados[slot]);
   }
-  return [...ativas, ...joias];
+  return ativas;
 }
 function somarTotais(itens) {
   const tot = { vida: 0, mana: 0, espirito: 0, armadura: 0, evasao: 0, es: 0, fogo: 0, frio: 0, raio: 0, caos: 0 };
@@ -562,7 +701,10 @@ function montarPaperDoll(itens) {
   const fileira = document.createElement('div');
   fileira.className = 'doll-fileira';
   const armaOc = ocupados.arma;
-  const armaDuasMaos = !!(armaOc && ehDuasMaos(armaOc.item));
+  // B38: o rotulo DUAS MAOS e a falta no progresso valem so
+  // para arma que nao aceita mao secundaria — arco aceita
+  // aljava, entao o slot dele nao e 'duas maos'.
+  const armaDuasMaos = !!(armaOc && armaSemOffhand(armaOc.item));
   for (const s of SLOTS_DOLL) {
     const cel = document.createElement('div');
     cel.className = 'slot-doll';
@@ -585,6 +727,13 @@ function montarPaperDoll(itens) {
         cel.appendChild(img);
       }
       cel.title = (s.rotulo ? s.rotulo + ': ' : '') + (oc.item.nome || '');
+      // B38: mao secundaria incompativel com a arma (ex.: escudo
+      // com besta, escudo com arco) aparece apagada e marcada —
+      // esta capturada, mas nao esta equipada no jogo e nao soma.
+      if (s.id === 'escudo' && !offhandAtiva(armaOc ? armaOc.item : null, oc.item)) {
+        cel.classList.add('inativa');
+        cel.title += ' — não está ativa com esta arma (não entra na soma)';
+      }
       // Runas da peca no slot (0.33.0): uma marquinha por runa
       // encaixada, com os efeitos no titulo. O texto copiado do jogo
       // traz os EFEITOS das runas (linhas marcadas "(rune)"), nao os
@@ -604,7 +753,8 @@ function montarPaperDoll(itens) {
       x.title = 'Remover esta peça';
       x.setAttribute('aria-label', 'Remover ' + (oc.item.nome || 'peça'));
       x.addEventListener('click', async () => {
-        config.equipamentos = await window.atlas.removerEquipamento(oc.i);
+        try { config.equipamentos = await window.atlas.removerEquipamento(oc.i); }
+        catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
         if (secaoAtual === 'equipamento') paginaEquipamento();
       });
       cel.appendChild(x);
@@ -641,7 +791,8 @@ function montarPaperDoll(itens) {
       xJ.textContent = '×';
       xJ.title = 'Remover esta peça';
       xJ.addEventListener('click', async () => {
-        config.equipamentos = await window.atlas.removerEquipamento(i);
+        try { config.equipamentos = await window.atlas.removerEquipamento(i); }
+      catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
         if (secaoAtual === 'equipamento') paginaEquipamento();
       });
       celJ.appendChild(xJ);
@@ -705,7 +856,7 @@ function montarPaperDoll(itens) {
   caixa.appendChild(res);
   const nota = document.createElement('p');
   nota.className = 'texto-fraco';
-  nota.textContent = 'Totais somados só das peças que estão nos slots do boneco (e das joias) — peça reserva capturada não entra na conta. O que não estiver escrito na peça não entra na conta.';
+  nota.textContent = 'Totais somados só das peças ativas nos slots do boneco, na liga atual: peça reserva, peça de outra liga e mão secundária incompatível com a arma não entram na conta. Joias da lista também não somam — joia só vale encaixada na árvore de passivas, e o Atlas não sabe o encaixe das joias capturadas. O que não estiver escrito na peça não entra na conta.';
   caixa.appendChild(nota);
   return caixa;
 }
@@ -717,10 +868,14 @@ function runasDaPeca(item) {
   const runas = [];
   for (const l of String((item && item.texto) || '').split(/\r?\n/)) {
     const s = l.trim();
-    if (!s || s.startsWith('{') || s.includes(':') || s.length > 60) continue;
-    if (!/\bruna\b|\brune\b/i.test(s)) continue;
-    if (/requer|requires/i.test(s)) continue;
-    runas.push(s.replace(/\s*\([^)]*\)\s*/g, '').trim());
+    // B50 (auditoria 2): efeito de runa e SO a linha que o jogo
+    // marca com "(rune)" no fim — ela vem na secao propria da
+    // peca, depois do Nivel do Item. A regra antiga procurava a
+    // PALAVRA runa em qualquer linha: o nome da peca (um raro
+    // chamado "... da Runa") virava efeito de runa inventado e
+    // inflava a contagem exibida.
+    if (!/\(rune\)\s*$/i.test(s)) continue;
+    runas.push(s.replace(/\s*\(rune\)\s*$/i, '').trim());
   }
   return [...new Set(runas)];
 }
@@ -798,9 +953,11 @@ function paginaEquipamento() {
       mostrarAviso('Nenhum item detectado — passe o mouse sobre a peça no jogo e tente de novo.');
       return;
     }
-    config.equipamentos = await window.atlas.adicionarEquipamento({
-      nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto
-    });
+    try {
+      config.equipamentos = await window.atlas.adicionarEquipamento({
+        nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto
+      });
+    } catch { mostrarAviso('Não consegui salvar a peça agora — ela não foi guardada.'); return; }
     mostrarAviso('Peça salva: ' + item.nome);
     if (secaoAtual === 'equipamento') paginaEquipamento();
   });
@@ -930,7 +1087,8 @@ function paginaEquipamento() {
     rem.className = 'btn';
     rem.textContent = 'Remover';
     rem.addEventListener('click', async () => {
-      config.equipamentos = await window.atlas.removerEquipamento(i);
+      try { config.equipamentos = await window.atlas.removerEquipamento(i); }
+      catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
       if (secaoAtual === 'equipamento') paginaEquipamento();
     });
     acoes.appendChild(rem);
@@ -1076,6 +1234,7 @@ function paginaBuilds() {
   builds.forEach((b, i) => {
     const cartao = document.createElement('div');
     cartao.className = 'cartao';
+    cartao.id = 'build-cartao-' + i;
     const nome = document.createElement('div');
     nome.className = 'nome';
     nome.textContent = b.nome || '(sem nome)';
@@ -1089,8 +1248,16 @@ function paginaBuilds() {
     cartao.appendChild(meta);
     (b.variantes || []).forEach((v, vi) => {
       const bloco = document.createElement('details');
-      bloco.className = 'detalhes-bloco';
+      bloco.className = 'detalhes-bloco build-variante';
       if (vi === 0) bloco.open = true;
+      // Sanfona (0.43.0, mesmo comportamento do Guia da Campanha):
+      // abrir uma secao de ato fecha as outras da mesma build.
+      bloco.addEventListener('toggle', () => {
+        if (!bloco.open) return;
+        for (const outro of cartao.querySelectorAll('details.build-variante[open]')) {
+          if (outro !== bloco) outro.open = false;
+        }
+      });
       const sum = document.createElement('summary');
       sum.textContent = v.nome;
       bloco.appendChild(sum);
@@ -1099,6 +1266,18 @@ function paginaBuilds() {
         pp.className = 'texto-fraco';
         pp.textContent = 'Passivas: ' + v.passivas;
         bloco.appendChild(pp);
+      }
+      // B43: rotulo dos conjuntos de origem (ativos no PoB) —
+      // sem misturar com os conjuntos de outras fases, que ficam
+      // guardados na build.
+      if (v.conjuntoItens || v.conjuntoHabilidades) {
+        const pc = document.createElement('p');
+        pc.className = 'texto-fraco';
+        const partesC = [];
+        if (v.conjuntoItens) partesC.push('itens do conjunto "' + v.conjuntoItens + '"');
+        if (v.conjuntoHabilidades) partesC.push('habilidades do conjunto "' + v.conjuntoHabilidades + '"');
+        pc.textContent = 'Origem no Path of Building: ' + partesC.join(' · ') + ' (os conjuntos ativos lá).';
+        bloco.appendChild(pc);
       }
       bloco.appendChild(painelEquipBuild(v));
       cartao.appendChild(bloco);
@@ -1122,7 +1301,9 @@ function paginaBuilds() {
       const abrir = document.createElement('button');
       abrir.type = 'button';
       abrir.className = 'btn';
-      abrir.textContent = 'Abrir no Mobalytics';
+      // B53: o botao usa a fonte REAL da build (nomeFonteBuild),
+      // nao 'Mobalytics' para qualquer URL.
+      abrir.textContent = 'Abrir na fonte (' + nomeFonteBuild(b) + ')';
       abrir.addEventListener('click', () => window.atlas.abrirUrl(b.url));
       acoes.appendChild(abrir);
     }
@@ -1131,7 +1312,8 @@ function paginaBuilds() {
     rem.className = 'btn';
     rem.textContent = 'Remover';
     rem.addEventListener('click', async () => {
-      config.builds = await window.atlas.removerBuild(i);
+      try { config.builds = await window.atlas.removerBuild(i); }
+      catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
       paginaBuilds();
     });
     acoes.appendChild(rem);
@@ -2326,6 +2508,25 @@ function painelArvore(pai) {
   imgFrame.src = './assets/arvore/frame.webp';
   const vis = { k: 0.16, tx: 0, ty: 0, sel: null, destaques: new Set(), alocados: new Set() };
   let dados = null;
+  // Ligacoes desenhaveis: o export oficial liga o inicio de cada
+  // ascendencia ao inicio da classe por "portais" — 40 arestas com
+  // mais de 2500 unidades, contra no maximo ~1400 das 6.592 ligacoes
+  // normais. No jogo, a arvore de ascendencia e uma ilha separada;
+  // desenhar o portal vira uma linha reta cruzando o mapa inteiro.
+  function arestasVisiveis() {
+    if (!dados) return [];
+    if (!dados.arestasVis) {
+      dados.arestasVis = dados.arestas.filter((par) => {
+        const na = dados.nos[par[0]];
+        const nb = dados.nos[par[1]];
+        if (!na || !nb) return false;
+        const dx = na[0] - nb[0];
+        const dy = na[1] - nb[1];
+        return dx * dx + dy * dy <= 2500 * 2500;
+      });
+    }
+    return dados.arestasVis;
+  }
   let ordem = [];       // ordem de alocacao da variante (ids que existem na arvore)
   let pegos = 0;        // quantos pontos da ordem estao marcados como pegos
   let alocSel = null;   // { b, v } da alocacao escolhida
@@ -2389,10 +2590,11 @@ function painelArvore(pai) {
     const temAloc = ordem.length > 0;
     const fora = (a, b) => (a[0] < -60 && b[0] < -60) || (a[0] > tela.width + 60 && b[0] > tela.width + 60) || (a[1] < -60 && b[1] < -60) || (a[1] > tela.height + 60 && b[1] > tela.height + 60);
     // Fundo discreto quando ha alocacao; normal sem alocacao
+    const arestasVis = arestasVisiveis();
     ctx.strokeStyle = temAloc ? 'rgba(150,130,90,0.16)' : 'rgba(150,130,90,0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (const par of dados.arestas) {
+    for (const par of arestasVis) {
       const na = nos[par[0]];
       const nb = nos[par[1]];
       if (!na || !nb) continue;
@@ -2408,7 +2610,7 @@ function painelArvore(pai) {
       ctx.strokeStyle = 'rgba(216,178,90,0.85)';
       ctx.lineWidth = 1.7;
       ctx.beginPath();
-      for (const par of dados.arestas) {
+      for (const par of arestasVis) {
         if (!vis.alocados.has(String(par[0])) || !vis.alocados.has(String(par[1]))) continue;
         const na = nos[par[0]];
         const nb = nos[par[1]];
@@ -2468,7 +2670,10 @@ function painelArvore(pai) {
       }
       if (!desenhou) {
         const base = n[2] === 2 ? 7 : n[2] === 1 ? 4.6 : 2.4;
-        const r = Math.max(1.1, base * fator);
+        // 0.43.0: ponto alocado nunca some no zoom afastado — tem
+        // tamanho minimo de tela, para o caminho aceso continuar
+        // visivel com a build enquadrada inteira na caixa.
+        const r = alocado ? Math.max(2.6, base * fator) : Math.max(1.1, base * fator);
         let cor = n[3] ? '#7d8fd4' : n[2] === 2 ? '#e8a33d' : n[2] === 1 ? '#c9a227' : '#77683f';
         if (alocado) cor = '#69d169';
         if (achado) cor = '#ffe066';
@@ -2476,6 +2681,13 @@ function painelArvore(pai) {
         ctx.beginPath();
         ctx.arc(p[0], p[1], r, 0, 6.2832);
         ctx.fill();
+        if (alocado) {
+          ctx.strokeStyle = '#69d169';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], r + 1.6, 0, 6.2832);
+          ctx.stroke();
+        }
         if (vis.sel === id) {
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
@@ -2526,9 +2738,44 @@ function painelArvore(pai) {
     statEls.notaveis.textContent = pNot + ' / ' + tNot;
     statEls.chave.textContent = pCh + ' / ' + tCh;
   }
+  // B65 (auditoria 2): a chave do progresso usa o ID da build,
+  // o indice da variante e uma impressao do caminho (quantidade
+  // + soma ponderada dos nos). A chave antiga era so nome|nome:
+  // duas importacoes com os mesmos nomes DIVIDIAM a contagem,
+  // mesmo com nos diferentes.
+  function chaveProgressoArvore(b, v, bi, vi) {
+    const nos = Array.isArray(v && v.nos) ? v.nos : [];
+    let h = 0;
+    for (const n of nos) h = (h * 31 + (Number(n) || 0)) >>> 0;
+    return 'atlasArvoreProg2:' + (b && b.id ? String(b.id) : 'idx' + bi) + ':' + vi + ':' + nos.length + ':' + h.toString(36);
+  }
+  function lerProgressoArvore(b, v, bi, vi) {
+    const chaveNova = chaveProgressoArvore(b, v, bi, vi);
+    let bruto = null;
+    try { bruto = localStorage.getItem(chaveNova); } catch {}
+    if (bruto === null) {
+      // Migracao da chave antiga (nome|nome): so com
+      // correspondencia INEQUIVOCA — exatamente UMA build com
+      // esse nome e UMA variante com esse nome no total.
+      const nomeB = (b && b.nome) || '';
+      const nomeV = (v && v.nome) || '';
+      let candidatos = 0;
+      for (const bb of (config.builds || [])) {
+        if (((bb && bb.nome) || '') !== nomeB) continue;
+        for (const vv of (bb.variantes || [])) if (((vv && vv.nome) || '') === nomeV) candidatos++;
+      }
+      if (candidatos === 1) {
+        try { bruto = localStorage.getItem('atlasArvoreProg:' + nomeB + '|' + nomeV); } catch {}
+        if (bruto !== null) { try { localStorage.setItem(chaveNova, bruto); } catch {} }
+      }
+    }
+    if (bruto === null || bruto === '') return { chave: chaveNova, valor: null };
+    const n = Number(bruto);
+    return { chave: chaveNova, valor: Number.isFinite(n) && n >= 0 ? n : null };
+  }
   function salvarProgresso() {
-    if (!alocSel) return;
-    try { localStorage.setItem('atlasArvoreProg:' + (alocSel.b.nome || '') + '|' + (alocSel.v.nome || ''), String(pegos)); } catch {}
+    if (!alocSel || !alocSel.chave) return;
+    try { localStorage.setItem(alocSel.chave, String(pegos)); } catch {}
   }
   function atualizarProximo() {
     proximo.innerHTML = '';
@@ -2716,17 +2963,19 @@ function painelArvore(pai) {
     const b = (config.builds || [])[Number(partes[0])];
     const v = b && (b.variantes || [])[Number(partes[1])];
     if (!v) { atualizarStats(); desenhar(); return; }
-    alocSel = { b, v };
+    alocSel = { b, v, bi: Number(partes[0]), vi: Number(partes[1]), chave: null };
     refsCorpo.innerHTML = '';
     const l1 = document.createElement('div');
     l1.textContent = 'Build: ' + (b.nome || '(sem nome)') + ' — variante ' + v.nome + '.';
     refsCorpo.appendChild(l1);
     const l2 = document.createElement('div');
-    l2.textContent = b.url ? ('Fonte: Mobalytics (' + b.url + ')') : 'Fonte: build salva no Atlas (texto colado).';
+    // B53: a fonte exibida e a salva/reconhecida da build
+    // (nomeFonteBuild) — URL de outra origem nao vira Mobalytics.
+    l2.textContent = b.url ? ('Fonte: ' + nomeFonteBuild(b) + ' (' + b.url + ')') : 'Fonte: build salva no Atlas (texto colado).';
     refsCorpo.appendChild(l2);
     const nos = Array.isArray(v.nos) ? v.nos : [];
     if (!nos.length) {
-      info.textContent = 'Esta variante não trouxe os IDs dos nós na importação (só a contagem de passivas). Sem os IDs, a alocação não tem como ser desenhada sem inventar. As próximas importações já tentam capturar os IDs quando o Mobalytics os expõe.';
+      info.textContent = 'Esta variante não trouxe os IDs dos nós na importação (só a contagem de passivas). Sem os IDs, a alocação não tem como ser desenhada sem inventar. As próximas importações já tentam capturar os IDs quando a fonte os expõe.';
       atualizarStats();
       atualizarProximo();
       desenhar();
@@ -2736,12 +2985,64 @@ function painelArvore(pai) {
       const chave = String(id);
       if (dados.nos[chave]) ordem.push(chave);
     }
-    let salvo = NaN;
-    try { salvo = Number(localStorage.getItem('atlasArvoreProg:' + (b.nome || '') + '|' + (v.nome || ''))); } catch {}
-    pegos = Number.isFinite(salvo) && salvo >= 0 ? Math.min(salvo, ordem.length) : ordem.length;
+    // 0.43.0: a ordem dos IDs que vem da importacao e arbitraria —
+    // arrastar a barra de pontos acendia pontos espalhados pelo
+    // mapa, fora do caminho. A ordem passa a ser uma caminhada
+    // pela propria arvore a partir do no inicial da classe (BFS
+    // pelas ligacoes visiveis): a barra preenche o caminho de
+    // forma continua, como a alocacao acontece no jogo.
+    if (ordem.length > 1) {
+      const conjunto = new Set(ordem);
+      const vizinhos = new Map();
+      for (const par of arestasVisiveis()) {
+        const a = String(par[0]);
+        const b = String(par[1]);
+        if (!conjunto.has(a) || !conjunto.has(b)) continue;
+        if (!vizinhos.has(a)) vizinhos.set(a, []);
+        if (!vizinhos.has(b)) vizinhos.set(b, []);
+        vizinhos.get(a).push(b);
+        vizinhos.get(b).push(a);
+      }
+      const raiz = ordem.find((id) => {
+        const n = dados.nos[id];
+        return n && !n[3] && !n[5] && CLASSES_ASC.some((c) => normTxt(c.en) === normTxt(n[4]));
+      }) || ordem[0];
+      // BFS por componente: a arvore principal cresce a partir do
+      // no inicial da classe; a ilha da ascendencia (ligada so
+      // pelo portal, fora do desenho) cresce em seguida, a partir
+      // do seu proprio inicio — dentro de cada parte, cada ponto
+      // novo encosta nos que ja acenderam.
+      const ordemBfs = [];
+      const vistosBfs = new Set();
+      const bfsDe = (inicio) => {
+        if (vistosBfs.has(inicio)) return;
+        vistosBfs.add(inicio);
+        const filaBfs = [inicio];
+        while (filaBfs.length) {
+          const atual = filaBfs.shift();
+          ordemBfs.push(atual);
+          for (const v of (vizinhos.get(atual) || [])) {
+            if (!vistosBfs.has(v)) { vistosBfs.add(v); filaBfs.push(v); }
+          }
+        }
+      };
+      bfsDe(raiz);
+      for (const id of ordem) bfsDe(id);
+      ordem = ordemBfs;
+    }
+    // B64 (auditoria 2): ausencia de progresso salvo NAO e
+    // zero. A regra antiga fazia Number(null) === 0, o teste de
+    // numero finito aceitava, e a arvore nova comecava com
+    // slice(0,0) — nada aceso — enquanto a mensagem dizia
+    // 'caminho aceso'. Sem salvo, vale o caminho PREVISTO
+    // inteiro (pegos = ordem.length); zero so quando o jogador
+    // salvou zero de proposito.
+    const prog = lerProgressoArvore(b, v, Number(partes[0]), Number(partes[1]));
+    alocSel.chave = prog.chave;
+    pegos = prog.valor === null ? ordem.length : Math.min(prog.valor, ordem.length);
     nivelCx.style.display = '';
     aplicarProgresso();
-    info.textContent = 'Alocação de "' + v.nome + '": ' + ordem.length + ' de ' + nos.length + ' nós encontrados na árvore oficial (caminho aceso).';
+    info.textContent = 'Alocação de "' + v.nome + '": ' + ordem.length + ' de ' + nos.length + ' nós encontrados na árvore oficial (caminho previsto aceso' + (prog.valor === null ? '; nenhum progresso marcado ainda' : '; você marcou ' + pegos + ' de ' + ordem.length + ' pontos como pegos') + ').';
     enquadrarBuild();
   }
   selAloc.addEventListener('change', aplicarAlocacao);
@@ -2816,28 +3117,36 @@ function painelConstrutor(pai) {
 
   const linha = document.createElement('div');
   linha.className = 'linha-form';
+  const mkOpcao = (valor, rotulo) => {
+    const op = document.createElement('option');
+    op.value = valor;
+    op.textContent = rotulo;
+    return op;
+  };
+  // 0.43.0 (pedido do Weslley): NADA de texto livre — classe,
+  // ascendencia e arma sao as listas oficiais do jogo (CLASSES_ASC
+  // e ARMAS_JOGO), com a ascendencia filtrada pela classe. Digitar
+  // errado impedia o construtor de sugerir a build certa.
   const selClasse = document.createElement('select');
   selClasse.className = 'campo-texto';
-  const opTodas = document.createElement('option');
-  opTodas.value = '';
-  opTodas.textContent = 'Qualquer classe';
-  selClasse.appendChild(opTodas);
-  const classes = new Set();
-  for (const b of (config.builds || [])) if (b.classe) classes.add(b.classe);
-  for (const c of classes) {
-    const op = document.createElement('option');
-    op.value = c;
-    op.textContent = c;
-    selClasse.appendChild(op);
-  }
-  const inAsc = document.createElement('input');
-  inAsc.type = 'text';
-  inAsc.className = 'campo-texto';
-  inAsc.placeholder = 'Ascendência (ex.: Tactician)';
-  const inArma = document.createElement('input');
-  inArma.type = 'text';
-  inArma.className = 'campo-texto';
-  inArma.placeholder = 'Arma (ex.: besta / crossbow)';
+  selClasse.appendChild(mkOpcao('', 'Qualquer classe'));
+  for (const c of CLASSES_ASC) selClasse.appendChild(mkOpcao(c.pt, c.pt));
+  const selAsc = document.createElement('select');
+  selAsc.className = 'campo-texto';
+  const encherAsc = () => {
+    const atual = selAsc.value;
+    selAsc.innerHTML = '';
+    selAsc.appendChild(mkOpcao('', 'Qualquer ascendência'));
+    const ent = CLASSES_ASC.find((c) => c.pt === selClasse.value);
+    if (ent) for (const a of ent.asc) selAsc.appendChild(mkOpcao(a.pt, a.pt));
+    if (atual && [...selAsc.options].some((o) => o.value === atual)) selAsc.value = atual;
+  };
+  selClasse.addEventListener('change', encherAsc);
+  encherAsc();
+  const selArma = document.createElement('select');
+  selArma.className = 'campo-texto';
+  selArma.appendChild(mkOpcao('', 'Qualquer arma'));
+  for (const a of ARMAS_JOGO) selArma.appendChild(mkOpcao(a, a));
   const inNivel = document.createElement('input');
   inNivel.type = 'number';
   inNivel.className = 'campo-texto';
@@ -2849,8 +3158,8 @@ function painelConstrutor(pai) {
   btn.className = 'btn';
   btn.textContent = 'Sugerir';
   linha.appendChild(selClasse);
-  linha.appendChild(inAsc);
-  linha.appendChild(inArma);
+  linha.appendChild(selAsc);
+  linha.appendChild(selArma);
   linha.appendChild(inNivel);
   linha.appendChild(btn);
   painel.appendChild(linha);
@@ -2858,35 +3167,61 @@ function painelConstrutor(pai) {
   painel.appendChild(saida);
   pai.appendChild(painel);
 
+  // Rotas PROVADAS ao vivo nesta versao (paginas de builds dos
+  // tres sites, abertas e conferidas em 2026-12-27). Site sem
+  // rota provada nao entra nesta lista.
+  const SITES_BUILDS = [
+    ['Mobalytics', 'https://mobalytics.gg/poe-2/builds'],
+    ['Maxroll', 'https://maxroll.gg/poe2/build-guides'],
+    ['poe.ninja', 'https://poe.ninja/poe2/builds']
+  ];
+  function oferecerSites() {
+    const p = document.createElement('p');
+    p.className = 'texto-fraco';
+    p.textContent = 'Procurar builds em:';
+    saida.appendChild(p);
+    const linhaS = document.createElement('div');
+    linhaS.className = 'acoes';
+    for (const [rotulo, url] of SITES_BUILDS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      b.textContent = rotulo;
+      b.addEventListener('click', () => window.atlas.abrirUrl(url));
+      linhaS.appendChild(b);
+    }
+    saida.appendChild(linhaS);
+  }
+
   btn.addEventListener('click', () => {
     saida.innerHTML = '';
     const builds = config.builds || [];
     if (!builds.length) {
       const p = document.createElement('p');
       p.className = 'texto-fraco';
-      p.textContent = 'Nenhuma build salva ainda — importe uma build do Mobalytics ou salve uma colando o texto, e o construtor passa a sugerir a partir delas.';
+      p.textContent = 'Nenhuma build salva ainda — importe uma build ou salve uma colando o texto, e o construtor passa a sugerir a partir delas.';
       saida.appendChild(p);
+      oferecerSites();
       return;
     }
-    const arma = inArma.value.trim().toLowerCase();
-    const asc = inAsc.value.trim().toLowerCase();
+    const entClasse = CLASSES_ASC.find((c) => c.pt === selClasse.value) || null;
+    const entAsc = entClasse ? (entClasse.asc.find((a) => a.pt === selAsc.value) || null) : null;
+    const armaSel = selArma.value || '';
     const nivel = Number(inNivel.value) || 0;
-    const avaliadas = builds.map((b) => {
+    const avaliadas = builds.map((b, bi) => {
       let pontos = 0;
       const motivos = [];
-      if (selClasse.value) {
-        if ((b.classe || '').toLowerCase().includes(selClasse.value.toLowerCase())) { pontos += 2; motivos.push('classe confere'); }
+      // As builds salvas guardam a classe em ingles (ex.:
+      // "Mercenary · Tactician"); a comparacao aceita PT e EN.
+      const classeNorm = normTxt(b.classe || '');
+      if (entClasse) {
+        if (classeNorm.includes(normTxt(entClasse.pt)) || classeNorm.includes(normTxt(entClasse.en))) { pontos += 2; motivos.push('classe confere'); }
         else return null;
       }
-      if (asc && (b.classe || '').toLowerCase().includes(asc)) { pontos += 2; motivos.push('ascendência citada na build'); }
-      if (arma) {
-        let achou = false;
-        for (const v of (b.variantes || [])) {
-          const textos = [v.nome || '', ...(v.itens || []), ...(v.gemas || [])].join(' ').toLowerCase();
-          if (textos.includes(arma)) { achou = true; break; }
-        }
-        if (achou) { pontos += 2; motivos.push('a arma aparece nos itens/gemas da build'); }
+      if (entAsc) {
+        if (classeNorm.includes(normTxt(entAsc.pt)) || classeNorm.includes(normTxt(entAsc.en))) { pontos += 2; motivos.push('ascendência confere'); }
       }
+      if (armaSel && buildUsaArma(b, armaSel)) { pontos += 2; motivos.push('a arma aparece nos itens da build'); }
       if (nivel > 0) {
         for (const v of (b.variantes || [])) {
           const nome = (v.nome || '').toLowerCase();
@@ -2897,13 +3232,22 @@ function painelConstrutor(pai) {
           }
         }
       }
-      return { b, pontos, motivos };
-    }).filter(Boolean).sort((x, y) => y.pontos - x.pontos);
+      return { b, bi, pontos, motivos };
+    }).filter(Boolean)
+      // B66 (auditoria 2): com QUALQUER preferencia marcada
+      // (classe, ascendencia, arma ou nivel), sugerir exige
+      // atender pelo menos um criterio — a regra antiga mantinha
+      // objetos com zero pontos e mostrava tres 'sugestoes' sem
+      // nenhuma correspondencia. Sem preferencia nenhuma, a
+      // listagem livre continua como estava.
+      .filter((a) => !(entClasse || entAsc || armaSel || nivel > 0) || a.pontos > 0)
+      .sort((x, y) => y.pontos - x.pontos);
     if (!avaliadas.length) {
       const p = document.createElement('p');
       p.className = 'texto-fraco';
       p.textContent = 'Nenhuma build salva combina com esses filtros. Tente "Qualquer classe" ou importe a build que você quer seguir.';
       saida.appendChild(p);
+      oferecerSites();
       return;
     }
     for (const a of avaliadas.slice(0, 3)) {
@@ -2917,25 +3261,58 @@ function painelConstrutor(pai) {
       meta.className = 'meta';
       meta.textContent = (a.b.classe || 'classe não informada') + ' · ' + (a.b.variantes || []).length + ' variante(s)';
       cartao.appendChild(meta);
+      const fonte = document.createElement('div');
+      fonte.className = 'meta';
+      fonte.textContent = 'Fonte: ' + nomeFonteBuild(a.b);
+      cartao.appendChild(fonte);
       const pm = document.createElement('p');
       pm.textContent = a.motivos.length ? 'Por quê: ' + a.motivos.join('; ') + '.' : 'É a build salva mais próxima do que você pediu.';
       cartao.appendChild(pm);
+      const acoes = document.createElement('div');
+      acoes.className = 'acoes';
+      const btnAbrir = document.createElement('button');
+      btnAbrir.type = 'button';
+      btnAbrir.className = 'btn';
+      const urlB = a.b.origem || a.b.url || '';
+      if (urlB) {
+        btnAbrir.textContent = 'Abrir na fonte';
+        btnAbrir.addEventListener('click', () => window.atlas.abrirUrl(urlB));
+      } else {
+        btnAbrir.textContent = 'Abrir no Atlas';
+        btnAbrir.addEventListener('click', () => {
+          const aba = [...document.querySelectorAll('.builds-aba')].find((x) => x.textContent.includes('Habilidades'));
+          if (aba) aba.click();
+          setTimeout(() => {
+            const alvo = document.getElementById('build-cartao-' + a.bi);
+            if (alvo) {
+              alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              alvo.classList.add('cartao-destaque');
+              setTimeout(() => alvo.classList.remove('cartao-destaque'), 2600);
+            }
+          }, 80);
+        });
+      }
+      acoes.appendChild(btnAbrir);
+      cartao.appendChild(acoes);
       saida.appendChild(cartao);
     }
   });
 }
 
-function resumoBuild(b) {
-  let itens = 0;
-  let gemas = 0;
+// B43 (auditoria 2): a comparacao NAO soma mais as variantes —
+// soma de fases diferentes nao descreve fase nenhuma. O resumo
+// e de UM recorte: a variante escolhida da build.
+function resumoVariante(b, v) {
+  const vv = v || {};
   let passivas = 0;
-  for (const v of (b.variantes || [])) {
-    itens += (v.itens || []).length;
-    gemas += (v.gemas || []).length;
-    if (Array.isArray(v.nos) && v.nos.length) passivas += v.nos.length;
-    else if (v.passivas) { const m = String(v.passivas).match(/\d+/); if (m) passivas += Number(m[0]); }
-  }
-  return { nome: b.nome || '(sem nome)', classe: b.classe || '—', variantes: (b.variantes || []).length, itens, gemas, passivas };
+  if (Array.isArray(vv.nos) && vv.nos.length) passivas = vv.nos.length;
+  else if (vv.passivas) { const m = String(vv.passivas).match(/\d+/); if (m) passivas = Number(m[0]); }
+  return {
+    nome: (b && b.nome) || '(sem nome)', classe: (b && b.classe) || '—',
+    variante: vv.nome || '(sem variante)',
+    itens: (vv.itens || []).length, gemas: (vv.gemas || []).length,
+    habilidades: (vv.habilidades || []).length, passivas
+  };
 }
 
 function painelComparar(pai) {
@@ -2970,12 +3347,41 @@ function painelComparar(pai) {
     selB.appendChild(o2);
   });
   selB.value = '1';
+  // B43: cada lado escolhe tambem a VARIANTE (o recorte) — a
+  // comparacao e entre dois recortes escolhidos, nao entre
+  // somas de todas as fases.
+  const selVA = document.createElement('select');
+  selVA.className = 'campo-texto';
+  const selVB = document.createElement('select');
+  selVB.className = 'campo-texto';
+  const encherVariantes = (selBuild, selVar) => {
+    const bb = builds[Number(selBuild.value)];
+    selVar.innerHTML = '';
+    ((bb && bb.variantes) || []).forEach((v, vi) => {
+      const o = document.createElement('option');
+      o.value = String(vi);
+      o.textContent = v.nome || ('Variante ' + (vi + 1));
+      selVar.appendChild(o);
+    });
+    if (!selVar.options.length) {
+      const o = document.createElement('option');
+      o.value = '0';
+      o.textContent = '(sem variantes)';
+      selVar.appendChild(o);
+    }
+  };
+  selA.addEventListener('change', () => encherVariantes(selA, selVA));
+  selB.addEventListener('change', () => encherVariantes(selB, selVB));
+  encherVariantes(selA, selVA);
+  encherVariantes(selB, selVB);
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn';
   btn.textContent = 'Comparar';
   linha.appendChild(selA);
+  linha.appendChild(selVA);
   linha.appendChild(selB);
+  linha.appendChild(selVB);
   linha.appendChild(btn);
   painel.appendChild(linha);
   const saida = document.createElement('div');
@@ -2984,17 +3390,20 @@ function painelComparar(pai) {
 
   btn.addEventListener('click', () => {
     saida.innerHTML = '';
-    const a = resumoBuild(builds[Number(selA.value)]);
-    const b = resumoBuild(builds[Number(selB.value)]);
+    const bA = builds[Number(selA.value)];
+    const bB = builds[Number(selB.value)];
+    const a = resumoVariante(bA, (bA.variantes || [])[Number(selVA.value)]);
+    const b = resumoVariante(bB, (bB.variantes || [])[Number(selVB.value)]);
     const tabela = document.createElement('table');
     tabela.className = 'tabela-compare';
     const linhas = [
       ['Nome', a.nome, b.nome],
       ['Classe', a.classe, b.classe],
-      ['Variantes', String(a.variantes), String(b.variantes)],
-      ['Itens listados (soma das variantes)', String(a.itens), String(b.itens)],
-      ['Gemas listadas (soma das variantes)', String(a.gemas), String(b.gemas)],
-      ['Nós de passiva (soma das variantes)', String(a.passivas), String(b.passivas)]
+      ['Variante comparada', a.variante, b.variante],
+      ['Itens listados (na variante)', String(a.itens), String(b.itens)],
+      ['Gemas listadas (na variante)', String(a.gemas), String(b.gemas)],
+      ['Habilidades (na variante)', String(a.habilidades), String(b.habilidades)],
+      ['Nós de passiva (na variante)', String(a.passivas), String(b.passivas)]
     ];
     for (const [rotulo, va, vb] of linhas) {
       const tr = document.createElement('tr');
@@ -3086,7 +3495,12 @@ function secaoPersonalizar(pai) {
   painelAuto.appendChild(hA);
   const pA = document.createElement('p');
   pA.className = 'texto-fraco';
-  pA.textContent = 'Um pacote rápido: a categoria da sua arma e da sua defesa ganha destaque (fonte 38) e as outras categorias de equipamento ficam discretas (fonte 26). Ajuste fino continua nas categorias abaixo — e tudo grava backup.';
+  // B49 (auditoria 2): a FASE muda o ajuste de verdade — e o
+  // texto diz exatamente o que cada fase faz. Na Campanha voce
+  // ainda monta o personagem e pega mais coisas: destaque 34 e
+  // demais categorias em 28. No Endgame so o essencial chama
+  // atencao: destaque 38 e demais em 26.
+  pA.textContent = 'Um pacote rápido: a categoria da sua arma e da sua defesa ganha destaque e as outras categorias de equipamento ficam discretas. Na fase Campanha: destaque com fonte 34 e as demais com 28. Na fase Endgame: destaque com fonte 38 e as demais com 26. Ajuste fino continua nas categorias abaixo — e tudo grava backup.';
   painelAuto.appendChild(pA);
   const linhaAuto = document.createElement('div');
   linhaAuto.className = 'linha-form';
@@ -3111,10 +3525,15 @@ function secaoPersonalizar(pai) {
   btnAuto.addEventListener('click', async () => {
     const destaque = selArma.value;
     const faseTxt = selFase.options[selFase.selectedIndex].text;
+    // B49: a fase escolhida define os numeros (Campanha 34/28,
+    // Endgame 38/26) — antes ela so entrava no rotulo do
+    // historico e o arquivo saia identico nas duas fases.
+    const fonteDestaque = selFase.value === 'campanha' ? 34 : 38;
+    const fonteOutras = selFase.value === 'campanha' ? 28 : 26;
     const edicoes = [];
     for (const cat of ['bestas', 'armas', 'armaduras', 'joalheria']) {
       if (!analise.categorias.some((c) => c.id === cat)) continue;
-      edicoes.push({ categoria: cat, edicao: { fonte: cat === destaque ? 38 : 26 } });
+      edicoes.push({ categoria: cat, edicao: { fonte: cat === destaque ? fonteDestaque : fonteOutras } });
     }
     if (!edicoes.length) { mostrarAviso('Nada para ajustar nestas categorias.'); return; }
     btnAuto.disabled = true;
@@ -3124,7 +3543,13 @@ function secaoPersonalizar(pai) {
     filtroLoteRodando = false;
     btnAuto.disabled = false;
     if (r && r.ok) {
-      for (const d of r.detalhes) await registrarAlteracaoFiltro('Ajuste para a build (' + faseTxt + '): ' + d.categoria + ' com fonte ' + (d.categoria === destaque ? 38 : 26), r.backup, d.categoria);
+      // B37: UM lote = UMA entrada no historico, com o detalhe
+      // por categoria no texto. Antes era uma entrada por
+      // categoria para o MESMO backup — desfazer uma restaurava
+      // o arquivo inteiro e desfazia as outras em silencio.
+      const rotuloCat = (id) => { const c = analise.categorias.find((x) => x.id === id); return c ? c.rotulo : id; };
+      const detalhe = r.detalhes.map((d) => rotuloCat(d.categoria) + ' com fonte ' + (d.categoria === destaque ? fonteDestaque : fonteOutras)).join('; ');
+      await registrarAlteracaoFiltro('Ajuste para a build (' + faseTxt + ') — lote de ' + r.detalhes.length + ' categorias: ' + detalhe + '. Desfazer volta o arquivo inteiro ao estado anterior ao lote.', r.backup, '');
       mostrarAviso('Ajuste aplicado em ' + r.detalhes.length + ' categorias, com um único backup. Recarregue o filtro no jogo.');
     } else mostrarAviso((r && r.erro) || 'Não consegui aplicar o ajuste — nada foi alterado.');
     await recarregarAnaliseFiltro();
@@ -3279,7 +3704,7 @@ function cartaoCategoriaFiltro(cat) {
     if (corF.chk.checked) edicao.corFundo = corF.cor.value;
     if (chkFonte.checked) edicao.fonte = Number(inFonte.value);
     if (selSom.value === 'custom') { if (inSomCustom.value.trim()) edicao.somCustom = inSomCustom.value.trim(); }
-    else if (selSom.value) { edicao.somId = Number(selSom.value); edicao.somVolume = Number(inVol.value) || 300; }
+    else if (selSom.value) { edicao.somId = Number(selSom.value); const vVol = Number(inVol.value); edicao.somVolume = (inVol.value === '' || Number.isNaN(vVol)) ? 300 : Math.min(300, Math.max(0, vVol)); }
     if (selMm.value === 'grande') edicao.minimapa = { tamanho: 0, cor: 'Red', forma: 'Circle' };
     if (selMm.value === 'medio') edicao.minimapa = { tamanho: 1, cor: 'Yellow', forma: 'Diamond' };
     if (selMm.value === 'off') edicao.minimapa = 'off';
@@ -3366,7 +3791,10 @@ function secaoRigor(pai) {
     filtroLoteRodando = false;
     btn.disabled = false;
     if (r && r.ok) {
-      for (const d of r.detalhes) await registrarAlteracaoFiltro('Rigor ' + RIGOR_NIVEIS[nivelFixado].nome + ': ' + d.categoria, r.backup, d.categoria);
+      // B37: um lote = uma entrada no historico (mesma correcao
+      // do ajuste automatico), com as categorias no texto.
+      const rotuloCat = (id) => { const c = analise.categorias.find((x) => x.id === id); return c ? c.rotulo : id; };
+      await registrarAlteracaoFiltro('Rigor ' + RIGOR_NIVEIS[nivelFixado].nome + ' — lote de ' + r.detalhes.length + ' categorias: ' + r.detalhes.map((d) => rotuloCat(d.categoria)).join('; ') + '. Desfazer volta o arquivo inteiro ao estado anterior ao lote.', r.backup, '');
       mostrarAviso('Rigor aplicado em ' + r.detalhes.length + ' categorias, com um único backup. Recarregue o filtro no jogo.');
     } else mostrarAviso((r && r.erro) || 'Não consegui aplicar o rigor — nada foi alterado.');
     await recarregarAnaliseFiltro();
@@ -3695,7 +4123,20 @@ function secaoExportar(pai) {
       b.addEventListener('click', async () => {
         let r = null;
         try { r = await window.atlas.restaurarBackupFiltro({ nome: filtroEstado.nome, backup: alt.backup }); } catch {}
-        if (r && r.ok) { mostrarAviso('Backup restaurado. Recarregue o filtro no jogo.'); await recarregarAnaliseFiltro(); paginaFiltros(); }
+        if (r && r.ok) {
+          // B37: o historico acompanha a realidade — restaurar um
+          // backup volta o arquivo inteiro, entao as alteracoes
+          // POSTERIORES a esta tambem foram desfeitas e saem da
+          // lista; e o estado de antes do desfazer (salvo pelo
+          // processo principal em backupAtual) entra como
+          // entrada nova, para o desfazer tambem ser desfazivel.
+          filtroEstado.alteracoes = filtroEstado.alteracoes.filter((a) => a.quando < alt.quando);
+          if (r.backupAtual) {
+            filtroEstado.alteracoes.unshift({ texto: 'Estado salvo antes do desfazer anterior — restaurar este backup REFAZ o que foi desfeito.', backup: r.backupAtual, categoria: '', quando: Date.now() });
+          }
+          mostrarAviso('Backup restaurado. Recarregue o filtro no jogo.');
+          await recarregarAnaliseFiltro(); paginaFiltros();
+        }
         else mostrarAviso((r && r.erro) || 'Não consegui desfazer.');
       });
       linha.appendChild(b);
@@ -4445,7 +4886,8 @@ function primeiroBlocoPendente() {
   const marcados = config.campanhaMarcados || {};
   for (let ai = 0; ai < CAMPANHA_ATOS.length; ai++) {
     for (let ii = 0; ii < CAMPANHA_ATOS[ai].itens.length; ii++) {
-      if (CAMPANHA_ATOS[ai].itens[ii].ob && !marcados[ai + '-' + ii]) return ai + 1;
+      // Bloco de ato no mesmo mapa do Client.txt (atos 4 a 6 = bloco 4).
+      if (CAMPANHA_ATOS[ai].itens[ii].ob && !marcados[ai + '-' + ii]) return ai < 3 ? ai + 1 : 4;
     }
   }
   return 0;
@@ -4627,10 +5069,25 @@ function mostrarPrimeiroUso() {
       if (ev.key === 'Escape') { capturaTecla(false); btnTecla.textContent = 'Definir a tecla de preço'; return; }
       const acc = montarAcelerador(ev);
       if (!acc) { capturaTecla(false); btnTecla.textContent = 'Definir a tecla de preço'; return; }
+      // B15: o assistente tambem so anuncia sucesso com o
+      // registro CONFIRMADO; sem prova, volta a tecla anterior
+      // (revalidada) e explica — nada de 'pronto' sem prova.
+      const anteriorPU = (config.atalhos && config.atalhos.preco) || null;
       config.atalhos = { ...(config.atalhos || {}), preco: acc };
       await salvarConfig();
       capturaTecla(false);
-      txt2.textContent = 'Pronto: a tecla de preço agora é ' + acc + '. As outras teclas (DPS e equipamento) ficam em Configurações → Atalhos.';
+      if (await confirmarRegistroAtalho('preco')) {
+        txt2.textContent = 'Pronto: a tecla de preço agora é ' + acc + ' e já está valendo. As outras teclas (DPS e equipamento) ficam em Configurações → Atalhos.';
+      } else if (anteriorPU && anteriorPU !== acc) {
+        config.atalhos = { ...config.atalhos, preco: anteriorPU };
+        try { await salvarConfig(); } catch {}
+        const voltouPU = await confirmarRegistroAtalho('preco');
+        txt2.textContent = voltouPU
+          ? 'O Windows não deixou registrar ' + acc + ' (outro programa pode estar usando essa tecla). A tecla de preço continua sendo ' + anteriorPU + '.'
+          : 'O Windows não deixou registrar ' + acc + ' — e a tecla anterior também não voltou a valer. Defina a tecla em Configurações → Atalhos.';
+      } else {
+        txt2.textContent = 'O Windows não deixou registrar ' + acc + ' (outro programa pode estar usando essa tecla). Escolha outra tecla aqui ou em Configurações → Atalhos.';
+      }
       btnTecla.textContent = 'Definir outra tecla';
     };
     ouvirPU = ouvir;
@@ -4811,7 +5268,7 @@ function paginaCampanha(alvo) {
   painel.appendChild(intro);
   const linha = document.createElement('div');
   linha.className = 'linha-form';
-  for (const [id, rotulo] of [['tudo', 'Tudo'], ['obrigatorios', 'Só obrigatórios']]) {
+  for (const [id, rotulo] of [['tudo', 'Tudo'], ['obrigatorios', 'Só obrigatórios'], ['opcionais', 'Só opcionais']]) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn' + (campanhaFiltro === id ? ' ativo' : '');
@@ -4843,12 +5300,37 @@ function paginaCampanha(alvo) {
   limpar.textContent = 'Limpar marcações';
   limpar.addEventListener('click', async () => { config.campanhaMarcados = {}; await salvarConfig(); paginaCampanha(alvo); });
   linha.appendChild(limpar);
+  // 0.43.0 (pedido do Weslley): quem ja concluiu a campanha marca
+  // tudo de uma vez — com um clique dele e confirmacao em dois
+  // passos. Nada e marcado em silencio: uma recompensa esquecida
+  // de verdade nao pode ser apagada sem ele saber.
+  const concluir = document.createElement('button');
+  concluir.type = 'button';
+  concluir.className = 'btn';
+  concluir.textContent = 'Já concluí a campanha — marcar tudo como coletado';
+  concluir.addEventListener('click', async () => {
+    if (concluir.dataset.confirmando !== '1') {
+      concluir.dataset.confirmando = '1';
+      concluir.textContent = 'Tem certeza? Isso marca TODAS as recompensas como coletadas. Clique de novo para confirmar';
+      setTimeout(() => { if (concluir.isConnected) { concluir.dataset.confirmando = ''; concluir.textContent = 'Já concluí a campanha — marcar tudo como coletado'; } }, 5000);
+      return;
+    }
+    const tudo = {};
+    CAMPANHA_ATOS.forEach((a, ai) => a.itens.forEach((it, ii) => { tudo[ai + '-' + ii] = true; }));
+    config.campanhaMarcados = tudo;
+    await salvarConfig();
+    paginaCampanha(alvo);
+    verificarAlertaCampanha();
+    mostrarAviso('Campanha marcada como concluída: todas as recompensas contam como coletadas. Se faltar alguma de verdade, desmarque ela no ato correspondente.');
+  });
+  linha.appendChild(concluir);
   painel.appendChild(linha);
   alvo.appendChild(painel);
   const termo = campanhaBusca.trim().toLowerCase();
   CAMPANHA_ATOS.forEach((a, ai) => {
     const itens = a.itens.map((it, ii) => ({ it, ii })).filter(({ it }) => {
       if (campanhaFiltro === 'obrigatorios' && !it.ob) return false;
+      if (campanhaFiltro === 'opcionais' && it.ob) return false;
       if (termo && !it.t.toLowerCase().includes(termo)) return false;
       return true;
     });
@@ -4858,7 +5340,17 @@ function paginaCampanha(alvo) {
     bloco.className = 'cartao guia-bloco';
     bloco.open = campanhaAbertos.has(ai) || !!termo || campanhaFiltro !== 'tudo';
     bloco.addEventListener('toggle', () => {
-      if (bloco.open) campanhaAbertos.add(ai); else campanhaAbertos.delete(ai);
+      if (bloco.open) {
+        campanhaAbertos.add(ai);
+        // Sanfona (0.41.0): na navegacao normal (sem busca e sem filtro),
+        // abrir um ato fecha os demais — um aberto por vez, sem rolagem infinita.
+        if (!termo && campanhaFiltro === 'tudo') {
+          for (const outro of alvo.querySelectorAll('details.guia-bloco[open]')) {
+            if (outro !== bloco) outro.open = false;
+          }
+          campanhaAbertos = new Set([ai]);
+        }
+      } else campanhaAbertos.delete(ai);
     });
     const sum = document.createElement('summary');
     const feitosAto = a.itens.filter((it, ii) => marcados[ai + '-' + ii]).length;
@@ -4946,8 +5438,11 @@ function paginaVisaoGeral() {
 // liga com total contado, desfazer leitura, historico manual de
 // movimentacoes (personagem/liga) com exportar CSV. A leitura entra
 // pela captura das pilhas (caminho provado do Atlas) ou digitando as
-// quantidades na tabela. A precificacao de itens com veredito
-// vender/desencantar continua abaixo, como funcao separada.
+// quantidades na tabela. Desde a 0.44.0 a leitura principal e a
+// em massa por foto da tela (tecla configuravel, revisao antes de
+// salvar — ver painelRevisaoLeituraBau). A precificacao de itens
+// com veredito vender/desencantar continua abaixo, como funcao
+// separada.
 function pilhaDoItem(item) {
   const m = String((item && item.texto) || '').match(/(?:Tamanho da Pilha|Stack Size):\s*(\d+)/);
   return m ? Number(m[1]) : 1;
@@ -4959,10 +5454,15 @@ function ehMoeda(item) {
 }
 let catalogoMoedas = null;
 async function carregarCatalogoMoedas() {
-  if (catalogoMoedas) return catalogoMoedas;
-  try { catalogoMoedas = await window.atlas.lerCatalogoMoedas(); } catch {}
-  if (!Array.isArray(catalogoMoedas)) catalogoMoedas = [];
-  return catalogoMoedas;
+  // B61 (auditoria 2): falha ou lista vazia NAO ficam em cache —
+  // cachear o vazio fazia a tela inteira operar sem catalogo e
+  // permitia ate confirmar uma revisao vazia. So lista nao-vazia
+  // e guardada; sem catalogo, quem precisa dele recusa com aviso.
+  if (catalogoMoedas && catalogoMoedas.length) return catalogoMoedas;
+  let lido = null;
+  try { lido = await window.atlas.lerCatalogoMoedas(); } catch {}
+  if (Array.isArray(lido) && lido.length) catalogoMoedas = lido;
+  return catalogoMoedas || [];
 }
 function nomeMoedaCatalogo(en) {
   const c = (catalogoMoedas || []).find((m) => m.en === en);
@@ -4984,6 +5484,50 @@ let bauOrdem = 'quantidade';
 let bauTodasLigas = false;
 let bauPainelAberto = '';
 let bauEditando = false;
+// B60 (auditoria 2): a revisao da leitura em massa e um
+// RASCUNHO POR LIGA — ler na liga A, trocar para a liga B e
+// confirmar nunca grava os numeros de A na mesa de B. A revisao
+// que aparece e sempre a da liga atual, e confirmar aplica na
+// mesa da mesma liga em que a leitura foi feita.
+let bauRascunhos = {}; // { [liga]: revisao da leitura em massa }
+function revisaoAtual() { return bauRascunhos[config.liga] || null; }
+function definirRevisao(v) {
+  if (v) bauRascunhos[config.liga] = v;
+  else delete bauRascunhos[config.liga];
+}
+
+// Ingestao de uma captura do Bau (0.43.0): o MESMO caminho que o
+// antigo botao em tela usava — moeda vai para a mesa da liga atual,
+// item vai para a lista de itens do Bau. Quem chama e o atalho
+// global do Bau (processo principal -> 'bau:captura-atalho'), com o
+// jogo em foco. Retorna { ok, msg } para o som e o aviso.
+async function ingerirCapturaBau(texto) {
+  const item = analisarItem(texto);
+  if (!item || !item.nome) return { ok: false, msg: 'Nenhum item detectado — passe o mouse sobre a pilha ou o item no jogo e aperte a tecla do Baú de novo.' };
+  try { config.bau = await window.atlas.adicionarBau({ nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto }); }
+  catch { return { ok: false, msg: 'Não consegui salvar o item do Baú agora — ele não foi guardado.' }; }
+  if (ehMoeda(item)) {
+    // B62 (auditoria 2): a chave da mesa sai do CATALOGO (nome PT
+    // ou EN da moeda capturada), com o dicionario como reserva.
+    // Sem correspondencia, NADA e gravado: usar o nome cru criava
+    // chaves orfas em portugues que a tabela nunca mostra (29 das
+    // 36 moedas do catalogo nao resolviam pelo dicionario).
+    const cat = (catalogoMoedas && catalogoMoedas.length) ? catalogoMoedas : await carregarCatalogoMoedas();
+    let en = null;
+    if (cat.length) {
+      const alvo = normTxt(item.nome);
+      const achada = cat.find((m) => normTxt(m.pt) === alvo || normTxt(m.en) === alvo);
+      if (achada) en = achada.en;
+    }
+    if (!en) en = traduzirNome(item.nome);
+    if (!en) return { ok: false, msg: 'Moeda fora do catálogo do Atlas: ' + item.nome + ' — ela não entrou na tabela (para não criar uma linha que a tabela não mostra).' };
+    mesaDaLiga()[en] = pilhaDoItem(item);
+    const salvou = await salvarConfig();
+    if (!salvou) return { ok: false, msg: 'Não consegui salvar a moeda na tabela agora — ela não foi guardada.' };
+    return { ok: true, msg: 'Moeda na tabela: ' + item.nome + ' × ' + pilhaDoItem(item) };
+  }
+  return { ok: true, msg: 'Item capturado: ' + item.nome };
+}
 
 function painelComoLerBau() {
   const painel = document.createElement('div');
@@ -4992,9 +5536,12 @@ function painelComoLerBau() {
   h.textContent = 'Como ler o baú';
   painel.appendChild(h);
   const passos = [
-    '1. Abra o baú no jogo, na aba de moedas.',
-    '2. Passe o mouse sobre cada pilha e capture com o botão "Capturar pilha ou item" (a quantidade da pilha entra na tabela), ou clique em "Editar quantidades" e digite os números direto na tabela.',
-    '3. Clique em "Registrar leitura": ela fica salva na hora, com data e hora, separada por liga. Da segunda leitura em diante, a tabela mostra a variação de cada moeda — e a tela Início calcula o seu lucro de hoje, da semana e do mês.',
+    '1. Abra o baú no jogo, na aba de moedas, e deixe o jogo na frente.',
+    '2. Aperte ' + nomeTecla('bauLeitura') + ' (a tecla da leitura em massa do Baú, trocável em Configurações → Atalhos): o Atlas fotografa a tela e lê as quantidades de todas as moedas de uma vez. A foto é descartada na hora — só os números são usados, e nada é salvo ainda.',
+    '3. Confira a revisão que abre aqui na aba Baú: corrija qualquer quantidade, veja o que a leitura marcou como incerto e preencha as pendências — o que não deu para ler tem campo para você digitar manualmente o que não foi possível ler. Só quando você confirmar é que os números entram na tabela.',
+    'Leituras se somam: com a revisão aberta, você pode voltar ao jogo, trocar de aba e apertar a tecla de leitura de novo — os novos números entram na mesma revisão, sem apagar o que a leitura anterior (ou você, digitando) já colocou. Cada leitura atualiza só o que ela leu; o resto da tabela fica como estava, e confirmar grava o acumulado de uma vez.',
+    '4. Clique em "Registrar leitura": ela fica salva na hora, com data e hora, separada por liga. Da segunda leitura em diante, a tabela mostra a variação de cada moeda — e a tela Início calcula o seu lucro de hoje, da semana e do mês.',
+    'Outros caminhos: a captura pilha por pilha (' + nomeTecla('bau') + ', com o mouse sobre a pilha no jogo) e o "Editar quantidades" continuam valendo.',
     'Errou uma leitura? "Desfazer última leitura" apaga a mais recente.'
   ];
   for (const t of passos) {
@@ -5139,8 +5686,376 @@ function painelHistoricoBau() {
   return painel;
 }
 
+// >>> FUNCOES PURAS DA REVISAO DO BAU (0.44.1) — extraidas pelo
+// teste tools/teste-bau-0441.cjs; aqui dentro nao usar DOM nem
+// estado global, so os argumentos. >>>
+// Revisao ACUMULADA (pedido dele no teste ao vivo da 0.44.0, ele
+// tem abas de bau especializadas): enquanto houver uma revisao
+// aberta, cada nova leitura FUNDE os valores nela — slot coberto
+// pela nova leitura substitui o da revisao; slot nao coberto
+// mantem o que a revisao ja tinha (de leitura anterior ou
+// digitado por ele). Confirmar grava o acumulado na mesa; o que
+// nem a revisao acumulada cobriu e continua em branco mantem o
+// valor da mesa (nunca zera por ausencia). Zero so entra de slot
+// positivamente visto vazio (estado 'vazia', mostrado como 0).
+function contarEstadosBau(valores) {
+  const c = { lidas: 0, incertas: 0, vazias: 0, pendentes: 0 };
+  for (const en of Object.keys(valores || {})) {
+    const e = valores[en];
+    if (!e) continue;
+    if (e.estado === 'lida') c.lidas++;
+    else if (e.estado === 'incerta') c.incertas++;
+    else if (e.estado === 'vazia') c.vazias++;
+    else if (e.estado === 'nao-lida') c.pendentes++;
+  }
+  return c;
+}
+
+// Funde a leitura nova na revisao acumulada (ou cria a revisao,
+// quando acumulada e null). Cada entrada ganha 'desta': true se a
+// leitura mais recente cobriu o slot com um valor (lida, incerta
+// ou vazia); false se o valor vem de leitura anterior/digitacao.
+function fundirLeituraBau(acumulada, nova) {
+  const valores = {};
+  const base = (acumulada && acumulada.valores) || {};
+  for (const en of Object.keys(base)) valores[en] = { ...base[en], desta: false };
+  for (const en of Object.keys((nova && nova.valores) || {})) {
+    const e = nova.valores[en];
+    if (!e) continue;
+    if (e.estado === 'nao-lida') { if (!valores[en]) valores[en] = { ...e, desta: false }; continue; }
+    const atual = valores[en];
+    // B59 (auditoria 2): correcao MANUAL dele nunca e sobrescrita
+    // por uma leitura nova — nem por 'incerta', nem por 'vazia'.
+    // Se a leitura nova diverge do que ele digitou, ela fica
+    // registrada em leituraNova e a revisao mostra os dois
+    // valores com um botao para ele adotar a leitura, se quiser.
+    // Se CONCORDA com o digitado, a entrada assume a procedencia
+    // da leitura (o numero passa a ser o lido, nao so o digitado).
+    if (atual && atual.estado === 'manual') {
+      const visto = e.estado === 'vazia' ? 0 : e.valor;
+      if (visto === atual.valor) valores[en] = { ...e, desta: true };
+      else valores[en] = { ...atual, desta: false, leituraNova: { valor: visto, estado: e.estado } };
+      continue;
+    }
+    valores[en] = { ...e, desta: true };
+  }
+  const c = contarEstadosBau(valores);
+  return {
+    quando: (acumulada && acumulada.quando) || (nova && nova.quando) || Date.now(),
+    deteccao: (nova && nova.deteccao) || (acumulada && acumulada.deteccao) || null,
+    valores,
+    leituras: ((acumulada && acumulada.leituras) || 0) + 1,
+    // B58: cada fusao (ou criacao) ganha uma geracao nova — os
+    // campos renderizados carregam a geracao e a colheita ignora
+    // campo de geracao velha (renderizacao anterior).
+    geracao: ((acumulada && acumulada.geracao) || 0) + 1,
+    lidas: c.lidas, incertas: c.incertas, vazias: c.vazias, pendentes: c.pendentes
+  };
+}
+
+// O que ele digitou num campo da revisao vira a nova entrada
+// daquele slot: campo em branco = "sem valor para aplicar" (na
+// confirmacao, mantem a mesa); numero igual ao da entrada atual
+// nao muda nada (preserva a procedencia); numero diferente vira
+// entrada 'manual'.
+function entradaAposDigitar(entrada, bruto) {
+  const t = String(bruto == null ? '' : bruto).trim();
+  if (t === '') {
+    if (entrada && entrada.estado === 'nao-lida') return entrada;
+    return { valor: null, estado: 'nao-lida', notas: [], melhorNota: 0, desta: entrada ? !!entrada.desta : false };
+  }
+  // B67 (auditoria 2): quantidade so e valida como inteiro
+  // decimal nao-negativo. Negativo, fracao ou texto NAO viram
+  // zero nem sao truncados: a entrada atual e mantida e quem
+  // chamou marca o campo como invalido (a confirmacao recusa
+  // enquanto houver campo invalido).
+  if (!/^\d+$/.test(t)) return entrada;
+  const n = Number(t);
+  if (entrada && entrada.estado !== 'nao-lida') {
+    const atual = entrada.estado === 'vazia' ? 0 : entrada.valor;
+    if (atual === n) return entrada;
+  }
+  return { valor: n, estado: 'manual', notas: [], melhorNota: 0, desta: entrada ? !!entrada.desta : true };
+}
+
+// B67: o texto digitado e uma quantidade aceitavel? (vazio =
+// 'sem valor para aplicar', valido; qualquer outra coisa precisa
+// ser inteiro decimal nao-negativo).
+function digitadoBauValido(bruto) {
+  const t = String(bruto == null ? '' : bruto).trim();
+  return t === '' || /^\d+$/.test(t);
+}
+
+// Aplica na mesa os valores finais da revisao: finais[en] e um
+// numero (grava) ou null (mantem o valor que a mesa ja tem).
+// Retorna quantas moedas foram aplicadas e quantas mantidas.
+function aplicarRevisaoNaMesa(mesa, finais) {
+  let aplicadas = 0, mantidas = 0;
+  for (const en of Object.keys(finais || {})) {
+    const v = finais[en];
+    if (v === null || v === undefined) { mantidas++; continue; }
+    mesa[en] = v;
+    aplicadas++;
+  }
+  return { aplicadas, mantidas };
+}
+// <<< FUNCOES PURAS DA REVISAO DO BAU <<<
+
+// Antes de qualquer re-renderizacao da aba Bau com a revisao
+// aberta (nova leitura chegando, troca de painel), recolhe o que
+// ele digitou nos campos da revisao para dentro do estado — sem
+// isso, a digitacao se perderia na re-renderizacao.
+function colherDigitadosRevisao() {
+  const rev = revisaoAtual();
+  if (!rev || rev.erro || !rev.valores) return;
+  const inputs = conteudoEl.querySelectorAll('input[data-rev-moeda]');
+  if (!inputs.length) return;
+  for (const inp of inputs) {
+    // B58: campo de uma geracao anterior (renderizacao velha de
+    // uma revisao ja fundida/trocada) nao colhe nada — era assim
+    // que uma digitacao antiga ressuscitava por cima da leitura
+    // nova (o B58: campo 20 -> leitura 32 -> colheita trazia 20).
+    if (inp.dataset.revGeracao && Number(inp.dataset.revGeracao) !== (rev.geracao || 0)) continue;
+    const en = inp.dataset.revMoeda;
+    const atual = rev.valores[en];
+    const novaEntrada = entradaAposDigitar(atual, String(inp.value || ''));
+    if (novaEntrada !== atual) rev.valores[en] = novaEntrada;
+  }
+}
+
+// Icone de moeda do Bau e da revisao (0.44.1, diretriz 19): as
+// variantes Maior/Perfeita destas familias NAO tem arte propria
+// — a pagina delas na poe2wiki mostra o icone da moeda base e os
+// dados do jogo (poe2db) apontam para o mesmo arquivo de arte da
+// base; o que muda e o nivel, que o jogo marca com algarismo
+// romano no canto inferior direito do icone (II = Maior, III =
+// Perfeita). O mapa de icones dessas variantes aponta para a URL
+// verificada da base (tools/reparar-moedas-0441.cjs) e aqui o
+// selo romano entra por cima. As variantes do Joalheiro
+// (Jeweller's) TEM arte propria verificada na wiki, por isso nao
+// estao nesta lista. O mesmo principio vale para gemas e outros
+// itens com nivel (I-XX): asset base + numeral romano do nivel
+// no canto inferior direito.
+const MOEDAS_SELO_NIVEL = {
+  'Greater Orb of Transmutation': 'II', 'Perfect Orb of Transmutation': 'III',
+  'Greater Orb of Augmentation': 'II', 'Perfect Orb of Augmentation': 'III',
+  'Greater Regal Orb': 'II', 'Perfect Regal Orb': 'III',
+  'Greater Exalted Orb': 'II', 'Perfect Exalted Orb': 'III',
+  'Greater Chaos Orb': 'II', 'Perfect Chaos Orb': 'III'
+};
+
+function iconeMoedaEl(m) {
+  const wrap = document.createElement('span');
+  wrap.className = 'moeda-icone';
+  const url = iconesMapa ? (iconesMapa[normIcone(m.en)] || iconesMapa[normIcone(m.pt)] || '') : '';
+  if (url) {
+    const img = document.createElement('img');
+    img.className = 'icone-item icone-tabela';
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    wrap.appendChild(img);
+  }
+  const selo = MOEDAS_SELO_NIVEL[m.en];
+  if (selo) {
+    const s = document.createElement('span');
+    s.className = 'selo-nivel';
+    s.textContent = selo;
+    wrap.appendChild(s);
+  }
+  return wrap;
+}
+
+// Revisao da leitura em massa do Bau (0.44.0, diretriz 16): a
+// leitura por foto da tela chega do processo principal e NADA
+// entra na mesa da liga sem a confirmacao dele aqui. Moeda lida
+// com confianca vem preenchida; incerta vem preenchida e marcada
+// para conferir; slot vazio vem 0; moeda nao lida vira PENDENCIA
+// com o campo vazio para ele digitar manualmente — pendencia
+// deixada em branco mantem o valor que ja estava na mesa (nunca
+// inventa numero nem zera o que ele tinha).
+function painelRevisaoLeituraBau() {
+  const painel = document.createElement('div');
+  painel.className = 'painel revisao-bau';
+  const h = document.createElement('h2');
+  h.textContent = 'Revisão da leitura do baú — ' + config.liga;
+  painel.appendChild(h);
+  const rev0 = revisaoAtual();
+  if (rev0 && rev0.erro) {
+    const p = document.createElement('p');
+    p.textContent = rev0.erro;
+    painel.appendChild(p);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn';
+    btn.textContent = 'Fechar';
+    btn.addEventListener('click', () => { definirRevisao(null); paginaBau(); });
+    painel.appendChild(btn);
+    return painel;
+  }
+  const L = rev0;
+  const mesaRev = mesaDaLiga();
+  const intro = document.createElement('p');
+  intro.className = 'texto-fraco';
+  intro.textContent = 'Li ' + L.lidas + ' moeda(s) com confiança e ' + L.vazias + ' slot(s) vazio(s) (quantidade 0). '
+    + (L.incertas ? L.incertas + ' leitura(s) ficaram incertas — confira as marcadas. ' : '')
+    + (L.pendentes ? L.pendentes + ' não consegui ler: digite manualmente o que não foi possível ler, ou deixe em branco para manter o que já está na tabela. ' : '')
+    + ((L.leituras || 1) > 1 ? 'Esta revisão soma ' + L.leituras + ' leituras: moeda marcada como "Fora desta leitura" mantém o valor mostrado quando você confirmar; "Vazia nesta leitura (0)" zera porque o slot foi visto vazio. ' : '')
+    + 'Nada entra na tabela sem você confirmar.';
+  painel.appendChild(intro);
+  const tabela = document.createElement('table');
+  tabela.className = 'tabela-moedas';
+  const thead = document.createElement('thead');
+  thead.innerHTML = '<tr><th>Moeda</th><th>Quantidade</th><th>Leitura</th></tr>';
+  tabela.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  for (const m of (catalogoMoedas || [])) {
+    const r = (L.valores || {})[m.en] || { estado: 'nao-lida', valor: null };
+    const tr = document.createElement('tr');
+    if (r.estado === 'incerta') tr.className = 'linha-incerta';
+    if (r.estado === 'nao-lida') tr.className = 'linha-pendente';
+    const tdN = document.createElement('td');
+    tdN.appendChild(iconeMoedaEl(m));
+    tdN.appendChild(document.createTextNode(' ' + m.pt));
+    tr.appendChild(tdN);
+    const tdQ = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.min = '0';
+    inp.className = 'campo-texto campo-qtd';
+    inp.dataset.revMoeda = m.en;
+    inp.dataset.revGeracao = String(L.geracao || 0);
+    inp.value = r.estado === 'vazia' ? '0' : (r.valor == null ? '' : String(r.valor));
+    if (r.estado === 'nao-lida') inp.placeholder = 'digite';
+    // B58/B59/B67: digitar sincroniza o ESTADO na hora (a
+    // digitacao vive na revisao, nao so no DOM — sair da secao e
+    // voltar nao perde nada), e texto invalido marca o campo sem
+    // virar zero (a confirmacao recusa enquanto houver invalido).
+    inp.addEventListener('input', () => {
+      const rev = revisaoAtual();
+      if (!rev || rev.geracao !== (L.geracao || 0) || !rev.valores) return;
+      const bruto = String(inp.value || '');
+      if (!digitadoBauValido(bruto)) { inp.classList.add('campo-invalido'); return; }
+      inp.classList.remove('campo-invalido');
+      const atual = rev.valores[m.en];
+      const novaEntrada = entradaAposDigitar(atual, bruto);
+      if (novaEntrada !== atual) rev.valores[m.en] = novaEntrada;
+    });
+    tdQ.appendChild(inp);
+    tr.appendChild(tdQ);
+    const tdE = document.createElement('td');
+    const est = document.createElement('span');
+    est.className = 'rev-estado';
+    est.textContent = r.estado === 'nao-lida'
+      ? 'Não lida — digite (em branco, mantém ' + fmtN(Number(mesaRev[m.en]) || 0) + ')'
+      : (!r.desta && (L.leituras || 1) > 1)
+        ? 'Fora desta leitura — mantém ' + fmtN(r.estado === 'vazia' ? 0 : (r.valor || 0))
+        : r.estado === 'lida' ? 'Lida' : r.estado === 'incerta' ? 'Incerta — confira' : r.estado === 'manual' ? 'Digitada por você' : 'Vazia nesta leitura (0)';
+    tdE.appendChild(est);
+    // B59: a leitura nova divergiu do que ele digitou — mostra os
+    // dois e deixa ELE decidir, em vez de sobrescrever em silencio.
+    if (r.leituraNova) {
+      const div = document.createElement('div');
+      div.className = 'rev-divergencia';
+      const txt = document.createElement('span');
+      txt.textContent = 'A leitura mais recente viu ' + fmtN(r.leituraNova.valor) + ' neste slot.';
+      div.appendChild(txt);
+      const btnUsar = document.createElement('button');
+      btnUsar.type = 'button';
+      btnUsar.className = 'btn btn-mini';
+      btnUsar.textContent = 'Usar ' + fmtN(r.leituraNova.valor);
+      btnUsar.addEventListener('click', () => {
+        const rev = revisaoAtual();
+        if (!rev || !rev.valores || !rev.valores[m.en]) return;
+        const ln = rev.valores[m.en].leituraNova;
+        if (!ln) return;
+        rev.valores[m.en] = { valor: ln.estado === 'vazia' ? null : ln.valor, estado: ln.estado, notas: [], melhorNota: 0, desta: true };
+        paginaBau();
+      });
+      div.appendChild(btnUsar);
+      tdE.appendChild(div);
+    }
+    tr.appendChild(tdE);
+    tbody.appendChild(tr);
+  }
+  tabela.appendChild(tbody);
+  painel.appendChild(tabela);
+  const acoes = document.createElement('div');
+  acoes.className = 'acoes';
+  const btnOk = document.createElement('button');
+  btnOk.type = 'button';
+  btnOk.className = 'btn';
+  btnOk.textContent = 'Confirmar leitura na tabela';
+  btnOk.addEventListener('click', async () => {
+    // B39 (auditoria 2): confirmar so anuncia sucesso com o
+    // salvamento CONFIRMADO pelo processo principal; com falha de
+    // disco, a revisao continua aberta e nada e dado como
+    // aplicado. O botao trava durante a gravacao — uma
+    // confirmacao nunca e processada duas vezes.
+    if (btnOk.disabled) return;
+    if (!(catalogoMoedas || []).length) { mostrarAviso('O catálogo de moedas não carregou nesta sessão — a leitura não foi aplicada. Feche e abra o Atlas e tente de novo.'); tocarSomApp('erro'); return; }
+    const rev = revisaoAtual();
+    const finais = {};
+    for (const inp of painel.querySelectorAll('input[data-rev-moeda]')) {
+      const bruto = String(inp.value || '').trim();
+      // B67: campo invalido recusa a confirmacao inteira, nomeando
+      // a moeda — nada de converter para zero em silencio.
+      if (!digitadoBauValido(bruto)) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(inp.dataset.revMoeda) + ': use um número inteiro, zero ou maior. Nada foi aplicado.'); tocarSomApp('erro'); return; }
+      finais[inp.dataset.revMoeda] = bruto === '' ? null : Number(bruto);
+    }
+    btnOk.disabled = true;
+    const mesa = mesaDaLiga();
+    const { aplicadas, mantidas } = aplicarRevisaoNaMesa(mesa, finais);
+    const salvou = await salvarConfig();
+    btnOk.disabled = false;
+    if (!salvou) { mostrarAviso('Não consegui salvar a leitura no disco — a revisão continua aberta e nada foi dado como aplicado.'); tocarSomApp('erro'); return; }
+    if (revisaoAtual() === rev) definirRevisao(null);
+    tocarSomApp('ok');
+    mostrarAviso('Leitura aplicada na tabela: ' + aplicadas + ' moeda(s) atualizadas' + (mantidas ? ', ' + mantidas + ' mantiveram o valor que já estava' : '') + '. Clique em "Registrar leitura" para salvar no histórico.');
+    paginaBau();
+  });
+  acoes.appendChild(btnOk);
+  const btnNao = document.createElement('button');
+  btnNao.type = 'button';
+  btnNao.className = 'btn';
+  btnNao.textContent = 'Descartar leitura';
+  btnNao.addEventListener('click', () => { definirRevisao(null); mostrarAviso('Leitura descartada — nada foi alterado na tabela.'); paginaBau(); });
+  acoes.appendChild(btnNao);
+  painel.appendChild(acoes);
+  return painel;
+}
+
+// B41/B42 (auditoria 2): colhe os campos de 'Editar quantidades'
+// para a mesa da config ATUAL (mesaDaLiga() na hora do clique —
+// nunca uma referencia guardada de um render antigo, que uma
+// troca de config abandonava e fazia a gravacao sumir em
+// silencio). Valida inteiro nao-negativo; com valor invalido,
+// devolve o nome da moeda para o chamador recusar SEM perder a
+// digitacao. Retorna null quando colheu tudo (ou nao ha edicao).
+function colherEdicaoBau(raiz) {
+  const inputs = raiz ? raiz.querySelectorAll('input[data-moeda]') : [];
+  if (!inputs.length) return null;
+  const mesaAtual = mesaDaLiga();
+  for (const inp of inputs) {
+    const bruto = String(inp.value == null ? '' : inp.value).trim();
+    if (bruto === '') continue; // campo vazio na edicao = nao mexe
+    const n = Number(bruto);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) return inp.dataset.moeda;
+    mesaAtual[inp.dataset.moeda] = n;
+  }
+  return null;
+}
+
 function paginaBau() {
-  conteudoEl.innerHTML = '';
+  // Revisao aberta: recolhe o que ele digitou antes de redesenhar
+  // (0.44.1) — a digitacao faz parte do acumulado da revisao.
+  colherDigitadosRevisao();
+  // Tamanho dos icones das moedas conforme a tela de quem usa
+  // (0.44.1, diretriz 20): fator = largura fisica da tela / 1920,
+  // com limites saos; em 2560x1440 da ~1,33 e em 1920x1080 da 1.
+  const fatorTelaBau = Math.min(1.45, Math.max(0.9, ((window.screen.width || 1920) * (window.devicePixelRatio || 1)) / 1920));
+  document.documentElement.style.setProperty('--tam-icone-moeda', (26 * fatorTelaBau).toFixed(1) + 'px');
+  conteudoEl.innerHTML = ''; 
   const painel = document.createElement('div');
   painel.className = 'painel';
   const h = document.createElement('h1');
@@ -5190,6 +6105,7 @@ function paginaBau() {
   if (bauPainelAberto === 'como') conteudoEl.appendChild(painelComoLerBau());
   if (bauPainelAberto === 'historico') conteudoEl.appendChild(painelHistoricoBau());
   if (bauPainelAberto === 'leituras') conteudoEl.appendChild(painelLeiturasSalvas());
+  if (revisaoAtual()) conteudoEl.appendChild(painelRevisaoLeituraBau());
 
   // ----- Tabela principal de moedas -----
   const painelTab = document.createElement('div');
@@ -5207,11 +6123,24 @@ function paginaBau() {
   btnLer.className = 'btn';
   btnLer.textContent = 'Registrar leitura agora';
   btnLer.addEventListener('click', async () => {
+    // B61: sem catalogo, registrar gravaria uma leitura toda
+    // zerada no historico — recusa honesta em vez disso.
+    if (!(catalogoMoedas || []).length) { mostrarAviso('O catálogo de moedas não carregou nesta sessão — a leitura não foi registrada.'); return; }
+    // B42: com a edicao aberta, PRIMEIRO colhe e salva o que foi
+    // digitado — registrar a leitura nunca descarta digitacao.
+    if (bauEditando) {
+      const invalida = colherEdicaoBau(painelTab);
+      if (invalida) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(invalida) + ': use um número inteiro, zero ou maior. Nada foi registrado.'); return; }
+      const salvouEd = await salvarConfig();
+      if (!salvouEd) { mostrarAviso('Não consegui salvar as quantidades — a leitura não foi registrada e sua digitação continua na tela.'); return; }
+      bauEditando = false;
+    }
+    const mesaAtual = mesaDaLiga(); // B41: mesa da config atual
     const moedas = {};
-    for (const m of (catalogoMoedas || [])) moedas[m.en] = Number(mesa[m.en]) || 0;
+    for (const m of (catalogoMoedas || [])) moedas[m.en] = Number(mesaAtual[m.en]) || 0;
     config.bauLeituras = [...(config.bauLeituras || []), { quando: Date.now(), liga: config.liga, moedas }].slice(-60);
-    await salvarConfig();
-    bauEditando = false;
+    const salvou = await salvarConfig();
+    if (!salvou) { mostrarAviso('Não consegui salvar a leitura agora — ela não entrou no histórico.'); paginaBau(); return; }
     mostrarAviso('Leitura registrada com ' + Object.values(moedas).reduce((s, v) => s + v, 0) + ' itens contados.');
     paginaBau();
   });
@@ -5222,10 +6151,13 @@ function paginaBau() {
   btnEditar.textContent = bauEditando ? 'Salvar quantidades' : 'Editar quantidades';
   btnEditar.addEventListener('click', async () => {
     if (bauEditando) {
-      for (const inp of painelTab.querySelectorAll('input[data-moeda]')) {
-        mesa[inp.dataset.moeda] = Math.max(0, Math.floor(Number(inp.value) || 0));
-      }
-      await salvarConfig();
+      // B41/B67: colhe para a mesa ATUAL com validacao — valor
+      // invalido ou falha de gravacao MANTEM a edicao aberta com
+      // a digitacao na tela; nada de sucesso falso.
+      const invalida = colherEdicaoBau(painelTab);
+      if (invalida) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(invalida) + ': use um número inteiro, zero ou maior.'); return; }
+      const salvou = await salvarConfig();
+      if (!salvou) { mostrarAviso('Não consegui salvar as quantidades agora — a edição continua aberta com o que você digitou.'); return; }
       bauEditando = false;
       mostrarAviso('Quantidades salvas. Registre a leitura para entrar no histórico.');
     } else bauEditando = true;
@@ -5279,13 +6211,7 @@ function paginaBau() {
     const tr = document.createElement('tr');
     if (!l.qtd) tr.className = 'linha-zero';
     const tdN = document.createElement('td');
-    const url = iconesMapa ? (iconesMapa[normIcone(l.en)] || iconesMapa[normIcone(l.pt)] || '') : '';
-    if (url) {
-      const img = document.createElement('img');
-      img.className = 'icone-item icone-tabela';
-      img.src = url; img.alt = ''; img.loading = 'lazy';
-      tdN.appendChild(img);
-    }
+    tdN.appendChild(iconeMoedaEl(l));
     tdN.appendChild(document.createTextNode(' ' + l.pt));
     tr.appendChild(tdN);
     const tdQ = document.createElement('td');
@@ -5324,30 +6250,21 @@ function paginaBau() {
   painelItens.appendChild(hI);
   const introI = document.createElement('p');
   introI.className = 'texto-fraco';
-  introI.textContent = 'Capture itens do baú um por um e precifique sem sair do jogo. Pela sua regra: o que vale menos de 1 Exalted, desencanta. Se o item capturado for uma pilha de moeda, a quantidade entra na tabela de moedas acima.';
+  introI.textContent = 'Capture itens do baú um por um e precifique sem sair do jogo: com o jogo na frente, passe o mouse sobre o item e aperte ' + nomeTecla('bau') + '. Pela sua regra: o que vale menos de 1 Exalted, desencanta. Se o item capturado for uma pilha de moeda, a quantidade entra na tabela de moedas acima.';
   painelItens.appendChild(introI);
   const totais = document.createElement('p');
   totais.className = 'cmp-titulo';
-  const btnCap = document.createElement('button');
-  btnCap.type = 'button';
-  btnCap.className = 'btn';
-  btnCap.textContent = 'Capturar pilha ou item';
-  btnCap.addEventListener('click', async () => {
-    mostrarAviso('Capturando o item sob o mouse...');
-    let texto = '';
-    try { texto = await window.atlas.capturarItem(); } catch {}
-    const item = analisarItem(texto);
-    if (!item || !item.nome) { mostrarAviso('Nenhum item detectado — passe o mouse sobre o item e tente de novo.'); return; }
-    config.bau = await window.atlas.adicionarBau({ nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto });
-    if (ehMoeda(item)) {
-      const en = traduzirNome(item.nome) || item.nome;
-      mesaDaLiga()[en] = pilhaDoItem(item);
-      await salvarConfig();
-      mostrarAviso('Moeda na tabela: ' + item.nome + ' × ' + pilhaDoItem(item));
-    } else mostrarAviso('Item capturado: ' + item.nome);
-    paginaBau();
-  });
-  painelItens.appendChild(btnCap);
+  // 0.43.0: o botao em tela "Capturar pilha ou item" foi REMOVIDO.
+  // Clicar nele trazia o Atlas para a frente, o jogo perdia o foco
+  // e o Ctrl+C da captura validada nao alcancava o jogo — o fluxo
+  // nao funcionava. A captura do Bau agora e pelo atalho global
+  // configuravel (acao "bau", padrao F8 desde a 0.43.1 — Alt+B abria
+  // a busca dentro do jogo e a leitura nao acontecia), com o jogo em foco;
+  // a ingestao e a mesma de antes (ingerirCapturaBau).
+  const dicaCap = document.createElement('p');
+  dicaCap.className = 'texto-fraco';
+  dicaCap.textContent = 'Para capturar com o jogo aberto: passe o mouse sobre a pilha ou o item no jogo e aperte ' + nomeTecla('bau') + ' (atalho do Baú, trocável em Configurações → Atalhos). A moeda entra na tabela acima; o item aparece na lista abaixo.';
+  painelItens.appendChild(dicaCap);
   const labLigas = document.createElement('label');
   labLigas.className = 'check-linha';
   const chkLigas = document.createElement('input');
@@ -5374,12 +6291,28 @@ function paginaBau() {
     p.textContent = termo ? 'Nenhum item bate com a busca.' : 'Nenhum item capturado ainda.';
     lista.appendChild(p);
   }
-  const somas = new Map();
+  // 0.42.0: uma parcela por item (indice -> mediana). Clicar de novo
+  // no MESMO item substitui a parcela anterior; antes cada clique
+  // somava de novo e o total inflava como se fossem dois itens.
+  // B63 (auditoria 2): a parcela guarda a LIGA da consulta e os
+  // totais separam por liga e moeda; uma consulta que FALHA tira
+  // a parcela anterior do item (o total nunca fica exibindo um
+  // preco que a tela diz nao ter achado); e so a resposta mais
+  // recente de cada cartao vale.
+  const parcelas = new Map();
   const atualizarTotais = () => {
+    const somas = new Map();
+    for (const pc of parcelas.values()) {
+      const chave = (pc.liga || 'sem liga registrada') + '|' + pc.moeda;
+      somas.set(chave, (somas.get(chave) || 0) + pc.valor);
+    }
     if (!somas.size) { totais.textContent = ''; return; }
     const partes = [];
-    for (const [moeda, soma] of somas) partes.push(fmtN(soma) + ' ' + nomeMoeda(moeda));
-    totais.textContent = 'Soma estimada dos itens precificados: ' + partes.join(' · ') + ' (soma das medianas, por moeda, sem converter)';
+    for (const [chave, soma] of somas) {
+      const [liga, moeda] = chave.split('|');
+      partes.push(fmtN(soma) + ' ' + nomeMoeda(moeda) + ' (' + liga + ')');
+    }
+    totais.textContent = 'Soma estimada dos itens precificados: ' + partes.join(' · ') + ' (soma das medianas, por liga e moeda, sem converter)';
   };
   itens.forEach(({ item, i }) => {
     const cartao = document.createElement('div');
@@ -5407,7 +6340,9 @@ function paginaBau() {
     btnPreco.type = 'button';
     btnPreco.className = 'btn';
     btnPreco.textContent = 'Preço rápido';
+    let consultaDoCartao = 0; // B63: so a resposta mais recente vale
     btnPreco.addEventListener('click', async () => {
+      const minhaConsulta = ++consultaDoCartao;
       resultado.textContent = 'Consultando o trade oficial...';
       const d = analisarItem(item.texto || '');
       if (!d) { resultado.textContent = 'Não consegui ler o texto deste item.'; return; }
@@ -5415,9 +6350,18 @@ function paginaBau() {
       try {
         r = await window.atlas.precificar({ nome: d.nome, base: d.base, classe: d.classe, raridade: d.raridade, ilvl: d.ilvl || null, modificadores: d.modificadores || [], liga: item.liga || config.liga });
       } catch {}
-      if (!r || !r.ok) { resultado.textContent = 'Sem anúncios parecidos agora — tente de novo em alguns segundos.'; return; }
+      if (minhaConsulta !== consultaDoCartao) return; // chegou resposta velha depois de um clique novo
+      if (!r || !r.ok) {
+        // B63: falhou, a parcela anterior SAI da soma — a tela nao
+        // pode dizer 'sem anuncios' e o total continuar contando
+        // o preco antigo como se nada tivesse acontecido.
+        const tinha = parcelas.delete(i);
+        if (tinha) atualizarTotais();
+        resultado.textContent = 'Sem anúncios parecidos agora — tente de novo em alguns segundos.' + (tinha ? ' A parcela anterior deste item saiu da soma.' : '');
+        return;
+      }
       const moeda = r.grupo.moeda;
-      somas.set(moeda, (somas.get(moeda) || 0) + Number(r.grupo.mediana || 0));
+      parcelas.set(i, { moeda, valor: Number(r.grupo.mediana || 0), liga: item.liga || config.liga, quando: Date.now() });
       atualizarTotais();
       let veredito = '';
       if (moeda === 'exalted') veredito = r.grupo.mediana >= 1 ? ' → VENDER (vale 1 Exalted ou mais)' : ' → DESENCANTAR (abaixo de 1 Exalted, sua regra)';
@@ -5429,7 +6373,8 @@ function paginaBau() {
     rem.className = 'btn';
     rem.textContent = 'Remover';
     rem.addEventListener('click', async () => {
-      config.bau = await window.atlas.removerBau(i);
+      try { config.bau = await window.atlas.removerBau(i); }
+      catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
       paginaBau();
     });
     acoes.appendChild(rem);
@@ -5446,40 +6391,6 @@ function paginaBau() {
 // Lucro = o que entrou menos o que saiu entre as leituras salvas,
 // NA PROPRIA moeda (sem converter). Com uma leitura so, ela e a base
 // e o lucro fica em zero ate a proxima leitura.
-function painelFavoritos() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const favs = (config.favoritos || []).filter((id) => SECOES.some((s) => s.id === id));
-  const h = document.createElement('h2');
-  h.textContent = 'Seus favoritos';
-  painel.appendChild(h);
-  if (config.perfil && (config.perfil.classe || config.perfil.ascendencia)) {
-    const pPerfil = document.createElement('p');
-    pPerfil.className = 'texto-fraco';
-    pPerfil.textContent = 'Seu personagem: ' + [config.perfil.classe, config.perfil.ascendencia, config.perfil.arma ? 'arma: ' + config.perfil.arma : ''].filter(Boolean).join(' · ');
-    painel.appendChild(pPerfil);
-  }
-  if (!favs.length) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Nenhum favorito ainda. Em Configurações → Aplicativo você marca as seções que mais usa e elas aparecem aqui.';
-    painel.appendChild(p);
-    return painel;
-  }
-  const linha = document.createElement('div');
-  linha.className = 'acoes';
-  for (const id of favs) {
-    const s = SECOES.find((x) => x.id === id);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn';
-    b.textContent = s.nome;
-    b.addEventListener('click', () => irPara(id));
-    linha.appendChild(b);
-  }
-  painel.appendChild(linha);
-  return painel;
-}
 
 // A antiga Visao Geral, absorvida pela Inicio (0.27.0): um resumo
 // compacto do que esta configurado e guardado no Atlas.
@@ -5529,10 +6440,20 @@ function painelResumoSessao() {
     const desde = Math.max(hist.inicioSessao || 0, config.sessaoZeradaEm || 0);
     const entradas = (hist.entradas || []).filter((e) => e.quando >= desde);
     if (!entradas.length) { corpo.textContent = 'Nenhum item precificado nesta sessão ainda. Use a tecla de preço sobre um item no jogo.'; return; }
+    // B45/B63: a soma separa por LIGA e moeda — precos de
+    // mercados diferentes nunca se misturam num total so.
+    // Registro antigo sem liga entra no grupo 'sem liga
+    // registrada', identificado.
     const somas = new Map();
-    for (const e of entradas) somas.set(e.moeda, (somas.get(e.moeda) || 0) + (Number(e.mediana) || 0));
-    const partes = [...somas.entries()].map(([m, v]) => '≈ ' + fmtN(Math.round(v * 10) / 10) + ' ' + nomeMoeda(m));
-    corpo.textContent = 'Nesta sessão você precificou ' + entradas.length + (entradas.length === 1 ? ' item' : ' itens') + ', somando ' + partes.join(' · ') + ' (soma das medianas, sem converter entre moedas).';
+    for (const e of entradas) {
+      const chave = (e.liga || 'sem liga registrada') + '|' + e.moeda;
+      somas.set(chave, (somas.get(chave) || 0) + (Number(e.mediana) || 0));
+    }
+    const partes = [...somas.entries()].map(([chave, v]) => {
+      const [liga, m] = chave.split('|');
+      return '≈ ' + fmtN(Math.round(v * 10) / 10) + ' ' + nomeMoeda(m) + ' (' + liga + ')';
+    });
+    corpo.textContent = 'Nesta sessão você precificou ' + entradas.length + (entradas.length === 1 ? ' item' : ' itens') + ', somando ' + partes.join(' · ') + ' (soma das medianas, separada por liga, sem converter entre moedas).';
   })();
   return painel;
 }
@@ -5852,12 +6773,40 @@ function painelHistoricoPrecos() {
     for (const e of entradas) {
       const linha = document.createElement('div');
       linha.className = 'rigor-linha';
-      linha.textContent = e.nome + ' — ≈ ' + fmtN(e.mediana) + ' ' + nomeMoeda(e.moeda) + ' · ' + new Date(e.quando).toLocaleString('pt-BR');
+      // B45: a liga da consulta aparece em cada registro —
+      // registros antigos, de antes de a liga ser gravada, sao
+      // identificados como 'sem liga registrada' em vez de
+      // parecerem da liga atual.
+      linha.textContent = e.nome + ' — ≈ ' + fmtN(e.mediana) + ' ' + nomeMoeda(e.moeda) + ' · ' + (e.liga ? 'liga ' + e.liga : 'sem liga registrada') + ' · ' + new Date(e.quando).toLocaleString('pt-BR');
       corpo.appendChild(linha);
     }
   })();
   return painel;
 }
+
+// B54 (auditoria 2): desempenhoPerfil e DESEMPENHO_PASSOS eram
+// USADOS por paginaDesempenho sem nunca terem sido declarados
+// — a secao quebrava com ReferenceError antes de montar os
+// perfis. A tabela original nao sobreviveu em nenhum backup
+// nem no historico git (conferidos o backup da 0.33.0, o da
+// 0.44.1 e o commit inicial): a tabela abaixo foi reconstruida
+// completa, no contrato que o codigo espera (id, grupo, titulo,
+// como, soAmd/soNv/soGenerico) e nas orientacoes que a propria
+// secao ja documentava (perfis da 0.21.0, FSR/DLSS por marca).
+let desempenhoPerfil = 'equilibrado';
+const DESEMPENHO_PASSOS = [
+  { id: 'upscale-amd', grupo: 'Upscale (placa AMD)', titulo: 'Ative o FSR no modo Qualidade', como: 'No jogo: Opções → Gráficos → Modo de Upscale: FSR, e Qualidade de Upscale: Qualidade. O FSR renderiza o jogo numa resolução menor e reconstrói a imagem — é o ganho de FPS mais barato em placa AMD. Se o FPS continuar baixo em mapa cheio, desça para Equilibrado.', soAmd: true },
+  { id: 'upscale-nv', grupo: 'Upscale (placa NVIDIA)', titulo: 'Ative o DLSS no modo Qualidade', como: 'No jogo: Opções → Gráficos → Modo de Upscale: DLSS, e Qualidade de Upscale: Qualidade. O DLSS renderiza o jogo numa resolução menor e reconstrói a imagem com a placa — é o ganho de FPS mais barato em placa NVIDIA. Se o FPS continuar baixo em mapa cheio, desça para Equilibrado.', soNv: true },
+  { id: 'upscale-generico', grupo: 'Upscale', titulo: 'Ative um upscale (FSR ou Resolução Dinâmica)', como: 'No jogo: Opções → Gráficos → Modo de Upscale. Sem placa AMD/NVIDIA detectada, use o FSR (funciona em qualquer placa) no modo Qualidade, ou a Resolução Dinâmica, que baixa a resolução sozinha quando o FPS cai.', soGenerico: true },
+  { id: 'renderizador', grupo: 'Gráficos do jogo', titulo: 'Confira o modo de renderização (Vulkan costuma ser mais estável)', como: 'Na tela de login do jogo (antes de entrar no personagem): Opções → Gráficos → Renderizador. Vulkan costuma dar FPS mais estável no Path of Exile 2; se tiver travamentos com ele, volte para DirectX 12 e compare. A troca pede reiniciar o jogo.' },
+  { id: 'sombras', grupo: 'Gráficos do jogo', titulo: 'Sombras no médio (ou baixo)', como: 'Opções → Gráficos → Qualidade das Sombras: Médio segura bem a imagem; Baixo ganha FPS em mapa cheio de efeitos. É um dos ajustes que mais pesam no endgame.' },
+  { id: 'iluminacao', grupo: 'Gráficos do jogo', titulo: 'Iluminação global no baixo', como: 'Opções → Gráficos → Qualidade da Iluminação Global: Baixo. O ganho aparece nas áreas com muita luz e partículas, sem mudar o que importa para jogar.' },
+  { id: 'reflexos-agua', grupo: 'Gráficos do jogo', titulo: 'Reflexos e água no mínimo', como: 'Opções → Gráficos → Qualidade dos Reflexos e Qualidade da Água: no mínimo. Quase não se percebe jogando e tira peso da placa em mapas com rio, chuva e lava.' },
+  { id: 'texturas', grupo: 'Gráficos do jogo', titulo: 'Texturas conforme a memória da sua placa', como: 'Opções → Gráficos → Qualidade das Texturas. Placa com 8 GB ou mais de memória: Alto. Com menos, ou se tiver engasgos ao trocar de área: Médio — textura alta demais para a memória vira travada, não beleza.' },
+  { id: 'travar-fps', grupo: 'Gráficos do jogo', titulo: 'Trave o FPS um pouco abaixo da taxa do monitor', como: 'Opções → Gráficos → Limite de FPS em primeiro plano: uns 3 quadros abaixo da taxa do seu monitor (ex.: monitor de 165 Hz → 162; de 60 Hz → 57). A trava evita a placa trabalhar no talo sem necessidade e deixa o tempo de quadro mais estável.' },
+  { id: 'driver', grupo: 'Sistema', titulo: 'Mantenha o driver da placa de vídeo atualizado', como: 'Driver antigo é causa comum de FPS baixo e travamento no Path of Exile 2. Atualize pelo programa oficial da sua placa (AMD Software ou NVIDIA App) e reinicie o PC depois.' },
+  { id: 'segundo-plano', grupo: 'Sistema', titulo: 'Feche o que pesa em segundo plano', como: 'Navegador com muitas abas, gravador de tela e outros jogos abertos dividem placa, processador e memória com o jogo. Feche o que não estiver usando antes de entrar num mapa — e confira o Gerenciador de Tarefas se o FPS cair do nada.' }
+];
 
 async function paginaDesempenho(alvo) {
   const destino = alvo || conteudoEl;
@@ -5871,6 +6820,36 @@ async function paginaDesempenho(alvo) {
   p1.textContent = 'O jogo não mostra o FPS dele para outros programas — e o Atlas não inventa número. Para ver o FPS: contador do Steam ou Win+G (Barra de Jogo).';
   painel.appendChild(p1);
   destino.appendChild(painel);
+  // B54: perfis e orientacoes basicas montam ANTES de consultar
+  // o hardware — funcionam mesmo sem dados do sistema, e uma
+  // falha/demora na leitura nao trava a secao inteira.
+  // Perfis: orientacao honesta por perfil (nao mexe no jogo por voce)
+  const painelPerfil = document.createElement('div');
+  painelPerfil.className = 'painel';
+  const hP = document.createElement('h2');
+  hP.textContent = 'Perfil de uso';
+  painelPerfil.appendChild(hP);
+  const perfis = document.createElement('div');
+  perfis.className = 'chips';
+  const textosPerfil = {
+    qualidade: 'Priorize nesta ordem: texturas altas, upscale em Qualidade, sombras no médio. Trave o FPS na taxa do monitor e aceite cair em mapa muito cheio.',
+    equilibrado: 'O meio-termo: upscale em Qualidade, sombras e iluminação no médio, reflexos baixos. É o perfil que a maioria dos PCs atuais segura bem no endgame.',
+    desempenho: 'Tudo pelo FPS: upscale em Desempenho, sombras e iluminação no baixo, reflexos e água no mínimo, texturas no médio. Trave o FPS uns 3 abaixo da taxa do monitor.'
+  };
+  for (const [id, rotulo] of [['qualidade', 'Qualidade'], ['equilibrado', 'Equilibrado'], ['desempenho', 'Desempenho']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (desempenhoPerfil === id ? ' ativo' : '');
+    b.textContent = rotulo;
+    b.addEventListener('click', () => { desempenhoPerfil = id; paginaDesempenho(alvo); });
+    perfis.appendChild(b);
+  }
+  painelPerfil.appendChild(perfis);
+  const tp = document.createElement('p');
+  tp.className = 'texto-fraco';
+  tp.textContent = textosPerfil[desempenhoPerfil];
+  painelPerfil.appendChild(tp);
+  destino.appendChild(painelPerfil);
   let info = null;
   try { info = await window.atlas.sistemaInfo(); } catch {}
   const hw = document.createElement('div');
@@ -5903,33 +6882,8 @@ async function paginaDesempenho(alvo) {
     mkCartaoHw('Seu hardware', ['Não consegui ler as informações do sistema agora.']);
   }
   destino.appendChild(hw);
-  // Perfis: orientacao honesta por perfil (nao mexe no jogo por voce)
-  const painelPerfil = document.createElement('div');
-  painelPerfil.className = 'painel';
-  const hP = document.createElement('h2');
-  hP.textContent = 'Perfil de uso';
-  painelPerfil.appendChild(hP);
-  const perfis = document.createElement('div');
-  perfis.className = 'chips';
-  const textosPerfil = {
-    qualidade: 'Priorize nesta ordem: texturas altas, upscale em Qualidade, sombras no médio. Trave o FPS na taxa do monitor e aceite cair em mapa muito cheio.',
-    equilibrado: 'O meio-termo: upscale em Qualidade, sombras e iluminação no médio, reflexos baixos. É o perfil que a maioria dos PCs atuais segura bem no endgame.',
-    desempenho: 'Tudo pelo FPS: upscale em Desempenho, sombras e iluminação no baixo, reflexos e água no mínimo, texturas no médio. Trave o FPS uns 3 abaixo da taxa do monitor.'
-  };
-  for (const [id, rotulo] of [['qualidade', 'Qualidade'], ['equilibrado', 'Equilibrado'], ['desempenho', 'Desempenho']]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip' + (desempenhoPerfil === id ? ' ativo' : '');
-    b.textContent = rotulo;
-    b.addEventListener('click', () => { desempenhoPerfil = id; paginaDesempenho(alvo); });
-    perfis.appendChild(b);
-  }
-  painelPerfil.appendChild(perfis);
-  const tp = document.createElement('p');
-  tp.className = 'texto-fraco';
-  tp.textContent = textosPerfil[desempenhoPerfil];
-  painelPerfil.appendChild(tp);
-  destino.appendChild(painelPerfil);
+  // (O painel de perfis monta logo depois do cabecalho, antes
+  // da consulta de hardware — ver o inicio da funcao.)
   // Checklist com progresso salvo
   const feitos = config.desempenhoFeitos || {};
   const gpuTxt = ((info && info.gpu) || '').toLowerCase();
@@ -5996,7 +6950,9 @@ function blocoAtalhos() {
   const descAcoes = {
     preco: 'Abre o painel de preço do item sob o mouse no jogo, consultando o trade oficial. Apertar a mesma tecla de novo fecha o painel, sem capturar outra vez.',
     dps: 'Calcula o DPS da arma sob o mouse e mostra o resultado no painel, sem sair do jogo.',
-    equipamento: 'Captura a peça sob o mouse e salva em Meu Equipamento, para comparar com o mercado quando quiser.'
+    equipamento: 'Captura a peça sob o mouse e salva em Meu Equipamento, para comparar com o mercado quando quiser.',
+    bau: 'Captura a pilha ou o item do baú sob o mouse, com o jogo na frente: moeda entra na tabela do Baú e item entra na lista de itens do Baú.',
+    bauLeitura: 'Fotografa a tela com a aba de moedas do baú aberta no jogo e lê as quantidades de todas as moedas de uma vez. A leitura abre para revisão na aba Baú e só entra na tabela quando você confirmar.'
   };
   for (const acao of ACOES) {
     const linha = document.createElement('div');
@@ -6019,7 +6975,7 @@ function blocoAtalhos() {
   }
   const nota = document.createElement('p');
   nota.className = 'texto-fraco';
-  nota.textContent = 'Dica: prefira combinações com Alt (ex.: Alt+E) ou teclas de função (F9, F10) — uma tecla comum sozinha dispara enquanto você digita em qualquer programa. Padrão: Preço rápido Alt+E, DPS Alt+Q, Meu Equipamento Alt+W (combina com o F9/F10 do controle via PowerToys).';
+  nota.textContent = 'Dica: prefira combinações com Alt (ex.: Alt+E) ou teclas de função (F9, F10) — uma tecla comum sozinha dispara enquanto você digita em qualquer programa. Padrão: Preço rápido Alt+E, DPS Alt+Q, Meu Equipamento Alt+W, Captura do Baú F8, Leitura em massa do Baú F7 (combina com o F9/F10 do controle via PowerToys).';
   painel.appendChild(nota);
   conteudoEl.appendChild(painel);
 }
@@ -6189,11 +7145,11 @@ function blocoTemas() {
   divIlustra.id = 'cfg-ilustra-controle';
   painel.appendChild(divIlustra);
   atualizarIlustracaoControle();
-  painel.appendChild(mkSelectCfg('Densidade da tela', [['confortavel', 'Confortável'], ['compacta', 'Compacta']], config.densidade || 'confortavel', async (v) => {
+  painel.appendChild(mkSelectCfg('Densidade da tela', [['confortavel', 'Espaçosa'], ['compacta', 'Enxuta']], config.densidade || 'confortavel', async (v) => {
     config.densidade = v;
     aplicarConfig();
     await salvarConfig();
-  }, 'Compacta deixa os painéis mais juntinhos, para caber mais coisa na tela. Confortável é o espaçamento padrão.'));
+  }, 'Enxuta deixa os painéis mais juntinhos, para caber mais coisa na tela. Espaçosa é o espaçamento padrão.'));
   painel.appendChild(mkSelectCfg('Tela inicial do app', SECOES.map((s) => [s.id, s.nome]), config.abaInicial || 'inicio', async (v) => {
     config.abaInicial = v;
     await salvarConfig();
@@ -6296,29 +7252,6 @@ function blocoApp() {
   linhaPasta.appendChild(estadoPasta);
   painel.appendChild(linhaPasta);
   atualizarEstadoPasta();
-  const hFav = document.createElement('h3');
-  hFav.textContent = 'Favoritos na tela Início';
-  painel.appendChild(hFav);
-  const pFav = document.createElement('p');
-  pFav.className = 'texto-fraco';
-  pFav.textContent = 'Marque as seções que você mais usa: elas aparecem fixadas no topo da Início.';
-  painel.appendChild(pFav);
-  const favs = new Set(config.favoritos || []);
-  for (const s of SECOES.filter((x) => !['inicio', 'configuracoes'].includes(x.id))) {
-    const linhaF = document.createElement('div');
-    linhaF.className = 'config-linha';
-    const chkF = document.createElement('input');
-    chkF.type = 'checkbox';
-    chkF.checked = favs.has(s.id);
-    chkF.addEventListener('change', async () => {
-      if (chkF.checked) favs.add(s.id); else favs.delete(s.id);
-      config.favoritos = [...favs];
-      await salvarConfig();
-    });
-    linhaF.appendChild(chkF);
-    linhaF.appendChild(document.createTextNode(' ' + s.nome));
-    painel.appendChild(linhaF);
-  }
   conteudoEl.appendChild(painel);
 }
 
@@ -6401,7 +7334,7 @@ function blocoDados() {
     try {
       const nova = await window.atlas.limparDados();
       if (nova) { config = nova; configRemota = JSON.parse(JSON.stringify(nova)); }
-    } catch {}
+    } catch { mostrarAviso('Não consegui limpar os dados agora — nada foi apagado.'); paginaConfiguracoes(); return; }
     mostrarAviso('Dados limpos.');
     paginaConfiguracoes();
   });
@@ -6467,7 +7400,13 @@ function blocoPerfil() {
   intro.textContent = 'Conte uma vez quem é seu personagem: o montador de Builds, o ajuste de filtro e as telas de guia já abrem pensando nele.';
   painel.appendChild(intro);
   const perfil = config.perfil || {};
-  const mkSel = (rotulo, opcoes, atual, chave) => {
+  // 0.43.0 (pedido do Weslley): o perfil usa as MESMAS listas
+  // oficiais do construtor iniciante (CLASSES_ASC e ARMAS_JOGO),
+  // com a ascendencia filtrada pela classe — nada de texto livre.
+  // Valor antigo que nao esta na lista (texto digitado em versao
+  // anterior) continua visivel como opcao "(valor antigo)": nao
+  // some em silencio nem trava a tela.
+  const mkLinhaSel = (rotulo, opcoes, atual) => {
     const linha = document.createElement('div');
     linha.className = 'config-linha';
     const nome = document.createElement('span');
@@ -6476,36 +7415,92 @@ function blocoPerfil() {
     sel.className = 'select-tema';
     for (const op of opcoes) {
       const o = document.createElement('option');
-      o.value = op; o.textContent = op || '(não definido)';
-      if ((atual || '') === op) o.selected = true;
+      o.value = op;
+      o.textContent = op || '(não definido)';
       sel.appendChild(o);
     }
-    sel.addEventListener('change', async () => {
-      config.perfil = { ...(config.perfil || {}), [chave]: sel.value };
-      await salvarConfig();
-    });
+    if (atual && !opcoes.includes(atual)) {
+      const o = document.createElement('option');
+      o.value = atual;
+      o.textContent = atual + ' (valor antigo)';
+      sel.appendChild(o);
+    }
+    sel.value = atual || '';
     linha.appendChild(nome);
     linha.appendChild(sel);
-    return linha;
+    return { linha, sel };
   };
-  painel.appendChild(mkSel('Classe', ['', 'Mercenário', 'Guerreiro', 'Monge', 'Feiticeira', 'Bruxa', 'Patrulheira'], perfil.classe, 'classe'));
-  const linhaAsc = document.createElement('div');
-  linhaAsc.className = 'config-linha';
-  const nomeAsc = document.createElement('span');
-  nomeAsc.textContent = 'Ascendência';
-  const inAsc = document.createElement('input');
-  inAsc.type = 'text';
-  inAsc.className = 'campo-texto';
-  inAsc.placeholder = 'Ex.: Tactician';
-  inAsc.value = perfil.ascendencia || '';
-  inAsc.addEventListener('change', async () => {
-    config.perfil = { ...(config.perfil || {}), ascendencia: inAsc.value.trim() };
+  const entPerfil = entradaClasse(perfil.classe);
+  const classePerfil = entPerfil ? entPerfil.pt : (perfil.classe || '');
+  const ascDaClasse = (pt) => {
+    const e = CLASSES_ASC.find((c) => c.pt === pt);
+    return e ? e.asc.map((a) => a.pt) : [];
+  };
+  const c1 = mkLinhaSel('Classe', ['', ...CLASSES_ASC.map((c) => c.pt)], classePerfil);
+  painel.appendChild(c1.linha);
+  const c2 = mkLinhaSel('Ascendência', ['', ...ascDaClasse(classePerfil)], perfil.ascendencia || '');
+  painel.appendChild(c2.linha);
+  const c3 = mkLinhaSel('Arma principal', ['', ...ARMAS_JOGO], perfil.arma || '');
+  painel.appendChild(c3.linha);
+  c1.sel.addEventListener('change', async () => {
+    const nova = c1.sel.value;
+    const manter = ascDaClasse(nova).includes(c2.sel.value) ? c2.sel.value : '';
+    config.perfil = { ...(config.perfil || {}), classe: nova, ascendencia: manter };
+    await salvarConfig();
+    paginaConfiguracoes();
+  });
+  c2.sel.addEventListener('change', async () => {
+    config.perfil = { ...(config.perfil || {}), ascendencia: c2.sel.value };
     await salvarConfig();
   });
-  linhaAsc.appendChild(nomeAsc);
-  linhaAsc.appendChild(inAsc);
-  painel.appendChild(linhaAsc);
-  painel.appendChild(mkSel('Arma principal', ['', 'Bestas', 'Arcos', 'Varinhas', 'Cetros', 'Bordões', 'Lanças', 'Cajados', 'Adagas', 'Maças', 'Espadas', 'Machados', 'Garras'], perfil.arma, 'arma'));
+  c3.sel.addEventListener('change', async () => {
+    config.perfil = { ...(config.perfil || {}), arma: c3.sel.value };
+    await salvarConfig();
+  });
+  // Preencher a partir de uma build salva (0.43.0): classe e
+  // ascendencia vem do registro da build (guardado em ingles) e a
+  // arma e identificada nos itens dela. O que nao der para
+  // identificar e dito na tela — nada e inventado.
+  if ((config.builds || []).length) {
+    const linhaB = document.createElement('div');
+    linhaB.className = 'config-linha';
+    const nomeB = document.createElement('span');
+    nomeB.textContent = 'Usar da minha build salva';
+    const selB = document.createElement('select');
+    selB.className = 'select-tema';
+    (config.builds || []).forEach((b, bi) => {
+      const o = document.createElement('option');
+      o.value = String(bi);
+      o.textContent = b.nome || '(sem nome)';
+      selB.appendChild(o);
+    });
+    const btnB = document.createElement('button');
+    btnB.type = 'button';
+    btnB.className = 'btn';
+    btnB.textContent = 'Preencher';
+    btnB.addEventListener('click', async () => {
+      const b = (config.builds || [])[Number(selB.value)];
+      if (!b) return;
+      const partes = String(b.classe || '').split('·').map((x) => x.trim());
+      const entC = entradaClasse(partes[0]);
+      const entA = (entC && partes[1]) ? (entC.asc.find((a) => normTxt(a.en) === normTxt(partes[1]) || normTxt(a.pt) === normTxt(partes[1])) || null) : null;
+      const armaB = armaDaBuild(b);
+      const novo = { ...(config.perfil || {}) };
+      const preenchidos = [];
+      const faltaram = [];
+      if (entC) { novo.classe = entC.pt; preenchidos.push('classe'); } else if (partes[0]) faltaram.push('classe');
+      if (entA) { novo.ascendencia = entA.pt; preenchidos.push('ascendência'); } else if (partes[1]) faltaram.push('ascendência');
+      if (armaB) { novo.arma = armaB; preenchidos.push('arma'); } else faltaram.push('arma');
+      config.perfil = novo;
+      await salvarConfig();
+      mostrarAviso('Perfil preenchido da build "' + (b.nome || '') + '": ' + (preenchidos.join(', ') || 'nada') + (faltaram.length ? ' — não deu para identificar: ' + faltaram.join(', ') + '.' : '.'));
+      paginaConfiguracoes();
+    });
+    linhaB.appendChild(nomeB);
+    linhaB.appendChild(selB);
+    linhaB.appendChild(btnB);
+    painel.appendChild(linhaB);
+  }
   conteudoEl.appendChild(painel);
 }
 
@@ -6565,6 +7560,9 @@ function blocoSobre() {
 }
 
 function renderizar() {
+  // 0.43.0: marca a tela de Configuracoes no body para o CSS
+  // apertar o espacamento vertical so nela (pedido do Weslley).
+  document.body.classList.toggle('secao-config', secaoAtual === 'configuracoes');
   if (secaoAtual === 'inicio') return paginaInicio();
   if (secaoAtual === 'equipamento') return paginaEquipamento();
   if (secaoAtual === 'builds') return paginaBuilds();
@@ -6617,15 +7615,22 @@ document.addEventListener('keydown', async (e) => {
   capturando = null;
   await salvarConfig();
   capturaTecla(false);
-  // A15: "ja valendo" so com o registro CONFIRMADO pelo processo
-  // principal; se o Windows recusou a tecla, volta a anterior.
-  let registrado = true;
-  try { const est = await window.atlas.estadoAtalhos(); if (est && est[acaoFeita] === false) registrado = false; } catch {}
+  // A15/B15: "ja valendo" so com o registro CONFIRMADO pelo
+  // processo principal (confirmacao positiva); se o Windows
+  // recusou a tecla, volta a anterior — e a volta tambem e
+  // REVALIDADA antes de ser anunciada.
+  const registrado = await confirmarRegistroAtalho(acaoFeita);
   if (registrado) {
     mostrarAviso('Atalho salvo e já valendo: ' + acelerador);
+  } else if (anterior) {
+    config.atalhos = { ...config.atalhos, [acaoFeita]: anterior };
+    try { await salvarConfig(); } catch {}
+    const voltou = await confirmarRegistroAtalho(acaoFeita);
+    mostrarAviso(voltou
+      ? 'O Windows não deixou registrar ' + acelerador + ' — outro programa pode estar usando essa tecla. Voltei para ' + anterior + ', que está valendo.'
+      : 'O Windows não deixou registrar ' + acelerador + ' — e nem a tecla anterior (' + anterior + ') voltou a valer. Abra Configurações → Atalhos e defina a tecla de novo.');
   } else {
-    if (anterior) { config.atalhos = { ...config.atalhos, [acaoFeita]: anterior }; try { await salvarConfig(); } catch {} }
-    mostrarAviso('O Windows não deixou registrar ' + acelerador + ' — outro programa pode estar usando essa tecla. ' + (anterior ? 'Voltei para ' + anterior + '.' : 'Escolha outra tecla.'));
+    mostrarAviso('O Windows não deixou registrar ' + acelerador + ' — outro programa pode estar usando essa tecla. Escolha outra tecla.');
   }
   paginaConfiguracoes();
 });
@@ -6718,8 +7723,18 @@ function abrirApoiar() {
 document.getElementById('btn-apoiar').addEventListener('click', abrirApoiar);
 
 ligaEl.addEventListener('change', async () => {
+  const ligaAnterior = (configRemota && configRemota.liga) || config.liga;
   config.liga = ligaEl.value;
-  await salvarConfig();
+  const salvou = await salvarConfig();
+  if (!salvou) {
+    // B39 (auditoria 2): sem confirmacao de gravacao, a selecao
+    // EFETIVA volta para a liga anterior — nunca anunciar
+    // 'Liga salva' depois de um salvamento recusado.
+    config.liga = ligaAnterior;
+    ligaEl.value = ligaAnterior;
+    mostrarAviso('Não consegui salvar a troca de liga — continua valendo ' + ligaAnterior + '.');
+    return;
+  }
   mostrarAviso('Liga salva: ' + config.liga);
   if (secaoAtual === 'bau') paginaBau(); // A24: o Bau aberto nao fica na liga antiga
 });
@@ -6731,12 +7746,20 @@ async function iniciar() {
       const antiga = localStorage.getItem('atlas-config');
       if (antiga) migracao = { config: JSON.parse(antiga) };
     } catch {}
-    let migrouOk = false;
+    let migrouCompleta = false;
     try {
-      config = migracao ? await window.atlas.migrar(migracao) : await window.atlas.obterConfig();
-      migrouOk = true;
+      if (migracao) {
+        // B25: a origem legada so e descartada quando o processo
+        // principal confirma migracao COMPLETA; migracao vazia ou
+        // parcial preserva a origem para recuperacao.
+        const rMig = await window.atlas.migrar(migracao);
+        config = (rMig && rMig.config) || await window.atlas.obterConfig();
+        migrouCompleta = !!(rMig && rMig.completa);
+      } else {
+        config = await window.atlas.obterConfig();
+      }
     } catch {}
-    if (migracao && migrouOk) { try { localStorage.removeItem('atlas-config'); } catch {} }
+    if (migracao && migrouCompleta) { try { localStorage.removeItem('atlas-config'); } catch {} }
     configRemota = JSON.parse(JSON.stringify(config));
     carregarLigas();
     window.atlas.aoConfig((nova) => {
@@ -6754,6 +7777,49 @@ async function iniciar() {
     // principal reenvia o evento para ca e a janela principal toca —
     // ela ja recebeu os gestos do Weslley usando o Atlas.
     if (window.atlas.aoSom) window.atlas.aoSom((t) => tocarSomApp(t === 'erro' ? 'erro' : 'ok'));
+    // Captura do Bau pelo atalho global (0.43.0): o processo
+    // principal captura com o jogo em foco e manda o texto para ca;
+    // a ingestao e a mesma da tela do Bau (ingerirCapturaBau).
+    if (window.atlas.aoCapturaBau) window.atlas.aoCapturaBau(async (d) => {
+      const r = await ingerirCapturaBau(d && d.texto);
+      tocarSomApp(r.ok ? 'ok' : 'erro');
+      mostrarAviso(r.msg);
+      if (secaoAtual === 'bau') paginaBau();
+    });
+    // Leitura em massa do Bau (0.44.0; revisao ACUMULADA na
+    // 0.44.1): o processo principal fotografa a tela e le as
+    // moedas; aqui a leitura entra na REVISAO da aba Bau — se ja
+    // houver uma revisao aberta, a nova leitura se FUNDE nela
+    // (o que ela leu substitui; o que nao cobriu mantem o que a
+    // revisao ja tinha, inclusive o que ele digitou). Nada entra
+    // na mesa sem a confirmacao dele. Erro de leitura NAO fecha
+    // uma revisao aberta: so avisa.
+    if (window.atlas.aoLeituraBau) window.atlas.aoLeituraBau((r) => {
+      if (r && r.ok && r.leitura) {
+        // B60: a leitura funde no rascunho DA LIGA ATUAL — um
+        // rascunho aberto em outra liga nunca recebe estes numeros.
+        const aberta = revisaoAtual();
+        const jaAberta = !!(aberta && !aberta.erro && aberta.valores);
+        if (jaAberta) colherDigitadosRevisao();
+        definirRevisao(fundirLeituraBau(jaAberta ? aberta : null, r.leitura));
+        tocarSomApp('ok');
+        irPara('bau');
+        mostrarAviso(jaAberta
+          ? 'Nova leitura somada à revisão aberta: o que ela leu atualiza a revisão; o que ela não cobriu mantém o que já estava — e o que você digitou continua valendo. Confirme quando terminar.'
+          : 'Leitura do baú pronta: confira as quantidades na revisão antes de confirmar.');
+      } else {
+        const erro = (r && r.erro) || 'Não consegui ler a tela do baú agora.';
+        tocarSomApp('erro');
+        const aberta = revisaoAtual();
+        if (aberta && !aberta.erro && aberta.valores) {
+          mostrarAviso(erro + ' A revisão que estava aberta foi mantida.');
+          irPara('bau');
+        } else {
+          definirRevisao({ erro });
+          irPara('bau');
+        }
+      }
+    });
     // Atividade de mouse (0.32.0): clique ou rodinha na janela
     // principal avisam o processo principal (no maximo 1x a cada
     // 3s) — e assim que o modo Automatico sabe que o ultimo input
@@ -6793,7 +7859,10 @@ async function iniciar() {
   aplicarConfig();
   montarMenu();
   renderizar();
-  verificarAlertaCampanha();
+  // 0.43.0: sem alerta de campanha na abertura do Atlas. O aviso
+  // so aparece quando o jogo entra numa area de campanha com
+  // recompensa pendente (evento jogo:area, abaixo) — abrir o Atlas
+  // com o personagem em mapas ou no refugio nao dispara mais nada.
   // Alerta da campanha guiado pelo Client.txt (0.28.0): quando o jogo
   // entra numa area do bloco de ato da pendencia (ou alem), o aviso
   // reaparece — mesmo comportamento do programa de referencia.

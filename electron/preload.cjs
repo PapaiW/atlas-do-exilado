@@ -1,11 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('atlas', {
-  versao: '0.40.1',
+  versao: '0.45.0',
   obterConfig: () => ipcRenderer.invoke('config:obter'),
   lerLigas: () => ipcRenderer.invoke('ligas:ler'),
   estadoJogo: () => ipcRenderer.invoke('jogo:estado'),
   aoMudarArea: (cb) => { ipcRenderer.on('jogo:area', (_e, d) => { try { cb(d); } catch {} }); },
+  aoCapturaBau: (cb) => { ipcRenderer.on('bau:captura-atalho', (_e, d) => { try { cb(d); } catch {} }); },
+  aoLeituraBau: (cb) => { ipcRenderer.on('bau:leitura-tela', (_e, d) => { try { cb(d); } catch {} }); },
   capturaTecla: (ativa) => ipcRenderer.send('atalhos:captura', !!ativa),
   estadoAtalhos: () => ipcRenderer.invoke('atalhos:estado'),
   salvarConfig: (novo) => ipcRenderer.invoke('config:salvar', novo),

@@ -678,11 +678,16 @@ async function processarCapturaEquipamento(texto) {
   }
 }
 async function processarCapturaEquipamentoInterno(texto) {
+  // B13 (auditoria 2): fotografa a sessao no inicio; se ela for
+  // encerrada ou trocada durante qualquer espera, a captura e
+  // descartada em vez de gravar no perfil/sessao novos.
+  const sessaoInicio = sessaoAtualPainel;
   await garantirIconesPainel();
+  if (sessaoInicio !== sessaoAtualPainel) { logEquip('captura descartada: a sessao mudou durante o processamento'); return; }
   const item = analisarItem(texto);
   if (!item || !item.nome) {
     logEquip('nada capturado (mouse fora de um item?)');
-    renderOverlayEquip({ erro: 'Nenhum item detectado — confira o mouse sobre o item e aperte o atalho de novo.' });
+    renderOverlayEquip({ erro: 'Nenhum item detectado — confira o mouse sobre o item. Com o painel aberto, apertar o atalho de novo só fecha; feche e aperte outra vez sobre o item para capturar.' });
     tocarSom('erro');
     return;
   }
@@ -710,10 +715,17 @@ async function processarCapturaEquipamentoInterno(texto) {
   const ocAntes = ocupacaoDoll(itens);
   let slotIdNovo = destinos.find((d) => !ocAntes[d]) || destinos[0];
   const ocupante = ocAntes[slotIdNovo];
+  // B13/B14: envia a sessao e a identidade estavel do ocupante
+  // (quando+texto) — o processo principal recusa se a sessao
+  // morreu ou se o indice passou a designar outra peca.
   const rSub = await window.atlas.substituirEquipamento({
     indice: ocupante ? ocupante.i : -1,
+    sessaoId: sessaoInicio,
+    ocupanteQuando: ocupante ? (ocupante.item.quando ?? null) : null,
+    ocupanteTexto: ocupante ? (ocupante.item.texto ?? null) : null,
     item: { nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto }
   });
+  if (sessaoInicio !== sessaoAtualPainel) { logEquip('captura descartada apos a substituicao: a sessao mudou'); return; }
   if (!rSub || !rSub.ok) throw new Error((rSub && rSub.erro) || 'substituicao recusada');
   config.equipamentos = rSub.equipamentos;
   logEquip('capturado "' + item.nome + '" (' + (item.classe || '') + ') -> slot ' + slotIdNovo);
@@ -736,14 +748,25 @@ function aoReceberItem(texto, dados) {
   }
   const item = analisarItem(texto);
   if (!item || (!item.nome && !item.ehArma)) {
-    mensagem('Nenhum item detectado — passe o mouse sobre o item no jogo e aperte o atalho de novo.');
+    // B19 (auditoria 2): captura vazia TAMBEM invalida a consulta
+    // em curso — sem isto, o preco do item A (ainda voltando do
+    // trade) desenhava por cima da janela do item B, que chegou
+    // vazio e so mostrou 'nenhum item detectado'.
+    geracaoPreco++;
+    // B51 (auditoria 2): com o painel ABERTO, apertar o atalho
+    // de novo so FECHA o painel — a mensagem antiga mandava
+    // 'aperte o atalho de novo' como se ele recapturasse.
+    mensagem('Nenhum item detectado. Com esta janelinha aberta, apertar o atalho de novo só fecha. Feche a janelinha, passe o mouse sobre o item no jogo e aperte o atalho outra vez para capturar.');
     return;
   }
   if (tipo === 'preco') mostrarPreco(item);
   else if (tipo === 'dps') mostrarDps(item);
 }
 
-document.getElementById('btn-fechar').addEventListener('click', () => window.atlas.fecharPainel());
+document.getElementById('btn-fechar').addEventListener('click', () => {
+  geracaoPreco++; // B19: fechar o painel invalida a consulta em curso
+  window.atlas.fecharPainel();
+});
 document.getElementById('btn-recapturar').addEventListener('click', () => {
   window.atlas.recapturar();
 });
@@ -759,9 +782,25 @@ if (tipo === 'equipamento') {
 }
 
 if (window.atlas) {
-  window.atlas.aoStatus(() => mensagemBusca('Capturando o item sob o mouse...'));
+  window.atlas.aoStatus(() => {
+    // B19: uma captura NOVA comecando invalida a consulta em
+    // curso desde o inicio — nao so quando o item valido chega.
+    geracaoPreco++;
+    mensagemBusca('Capturando o item sob o mouse...');
+  });
   window.atlas.aoItem((d) => aoReceberItem(d.texto, d));
-  window.atlas.aoConfig((c) => { config = c; xinputAtivoPainel = !!c.xinputAtivo; aplicarTema(); aplicarModoEntrada(); if (tipo === 'equipamento') renderEquipamentos(); });
+  window.atlas.aoConfig((c) => {
+    // B45 (auditoria 2): trocou a liga, a resposta em curso e da
+    // liga ANTERIOR — invalida para ela nao desenhar como se
+    // fosse da liga nova. O resultado sempre rotula a liga do
+    // pedido (ver mostrarPreco).
+    if (c && c.liga !== config.liga) geracaoPreco++;
+    config = c;
+    xinputAtivoPainel = !!c.xinputAtivo;
+    aplicarTema();
+    aplicarModoEntrada();
+    if (tipo === 'equipamento') renderEquipamentos();
+  });
   window.atlas.aoEquipamentos((lista) => { config.equipamentos = lista; if (tipo === 'equipamento') renderEquipamentos(); });
   window.atlas.obterConfig().then((c) => {
     config = c;

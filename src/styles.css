@@ -46,6 +46,8 @@ html[data-theme="poe2"] {
   --fonte-titulo: "Fontin", "Fontin SmallCaps", Georgia, "Times New Roman", serif;
   --raio: 3px;
   --sombra-painel: 0 0 0 1px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(201, 164, 92, 0.30), inset 0 0 0 3px rgba(0, 0, 0, 0.65), inset 0 0 0 4px rgba(201, 164, 92, 0.13), inset 0 0 34px rgba(0, 0, 0, 0.62), 0 10px 30px rgba(0, 0, 0, 0.5);
+  --sombra: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(201, 164, 92, 0.25);
+  --superficie-alta: #1a1608;
   --botao-fundo: linear-gradient(180deg, #2b2110 0%, #171106 50%, #211809 100%);
   --botao-borda: #7a6234;
   --sidebar-fundo: #060709;
@@ -53,6 +55,7 @@ html[data-theme="poe2"] {
   --menu-ativo-fundo: linear-gradient(90deg, rgba(201, 164, 92, 0.22), rgba(201, 164, 92, 0.03));
   --menu-ativo-texto: #f0d79a;
   --chip-fundo: #14110a;
+  --fundo-input: #0a0b10;
 }
 
 /* ============ Escuro: dark moderno neutro ============ */
@@ -72,6 +75,8 @@ html[data-theme="escuro"] {
   --fonte-titulo: "Segoe UI", system-ui, sans-serif;
   --raio: 12px;
   --sombra-painel: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --sombra: 0 18px 50px rgba(0, 0, 0, 0.55);
+  --superficie-alta: #2e333d;
   --botao-fundo: #262a32;
   --botao-borda: #3a4152;
   --sidebar-fundo: #191c21;
@@ -79,6 +84,7 @@ html[data-theme="escuro"] {
   --menu-ativo-fundo: #262d3d;
   --menu-ativo-texto: #ffffff;
   --chip-fundo: #262a32;
+  --fundo-input: #14161a;
 }
 
 /* ============ Claro (id interno "limpo"): claro suavizado, off-white quente ============ */
@@ -98,13 +104,16 @@ html[data-theme="limpo"] {
   --fonte-titulo: "Segoe UI", system-ui, sans-serif;
   --raio: 12px;
   --sombra-painel: 0 1px 3px rgba(96, 80, 44, 0.16);
+  --sombra: 0 18px 50px rgba(96, 80, 44, 0.28);
+  --superficie-alta: #e7dfc9;
   --botao-fundo: #f4f0e4;
-  --botao-borda: #c4b78f;
+  --botao-borda: #a68f52;
   --sidebar-fundo: #f4f0e6;
   --topo-fundo: #f4f0e6;
   --menu-ativo-fundo: #e9e0c8;
   --menu-ativo-texto: #54431a;
   --chip-fundo: #efe9db;
+  --fundo-input: #fffdf7;
 }
 
 * { box-sizing: border-box; }
@@ -501,6 +510,7 @@ html[data-theme="poe2"] .modal-caixa {
 }
 .slot-doll .slot-x:hover { color: var(--destaque-forte); }
 .slot-doll .slot-runas { position: absolute; bottom: 1px; left: 0; right: 0; text-align: center; color: #d8b93a; font-size: 0.55rem; line-height: 1; letter-spacing: 0.12em; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+.slot-doll.inativa { opacity: 0.45; }
 .totais-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .doll-progresso { text-align: center; color: var(--texto-fraco); font-size: 0.88rem; margin: 10px auto 0; max-width: 430px; line-height: 1.45; }
 .total-chip {
@@ -530,7 +540,18 @@ html[data-theme="poe2"] .modal-caixa {
 .tabela-moedas { border-collapse: collapse; width: 100%; max-width: 720px; margin-top: 10px; font-size: 0.92rem; }
 .tabela-moedas th, .tabela-moedas td { border: 1px solid var(--borda-suave); padding: 6px 10px; text-align: left; }
 .tabela-moedas th { font-family: var(--fonte-titulo); color: var(--destaque-forte); background: var(--superficie-2); }
-.tabela-moedas td .icone-tabela { width: 26px; height: 26px; vertical-align: middle; }
+/* Tamanho do icone da moeda escala com a tela de quem usa
+   (0.44.1, diretriz 20): a variavel --tam-icone-moeda e definida
+   pela aba Bau a partir da largura fisica da tela (26px e o
+   tamanho de referencia em 1920px). */
+.tabela-moedas td .icone-tabela { width: var(--tam-icone-moeda, 26px); height: var(--tam-icone-moeda, 26px); vertical-align: middle; }
+/* Selo de nivel em romano no canto inferior direito do icone
+   (0.44.1, diretriz 19): variantes que reusam a arte da base
+   (moedas Maior/Perfeita, gemas por nivel) — igual ao jogo. O
+   tamanho do selo deriva do mesmo tamanho escalado do icone. */
+.moeda-icone { position: relative; display: inline-block; vertical-align: middle; }
+.moeda-icone .icone-tabela { display: block; }
+.selo-nivel { position: absolute; right: -3px; bottom: -3px; font-size: calc(var(--tam-icone-moeda, 26px) * 0.4); line-height: 1; padding: 1px 3px; font-family: var(--fonte-titulo); color: var(--destaque-forte); background: var(--superficie-2); border: 1px solid var(--borda-suave); border-radius: 3px; pointer-events: none; }
 .var-sobe { color: #7fc76a; }
 .var-desce { color: #e0653a; }
 .acoes { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -875,7 +896,7 @@ button:active, .btn:active { transform: translateY(1px); }
 #btn-config svg, .btn-config svg { transition: transform .45s ease; }
 #btn-config:hover svg, .btn-config:hover svg { transform: rotate(40deg); }
 /* Apoiar com brilho suave pulsante (cores do tema) */
-@keyframes atlas-brilho { 0%,100% { box-shadow: 0 0 0 0 rgba(212,175,55,.00); } 50% { box-shadow: 0 0 14px 2px rgba(212,175,55,.35); } }
+@keyframes atlas-brilho { 0%,100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 14px 2px color-mix(in srgb, var(--destaque) 35%, transparent); } }
 .btn-apoiar, #btn-apoiar { animation: atlas-brilho 2.8s ease-in-out infinite; }
 /* Engrenagens de carregamento (desenho proprio em SVG inline, classe .engrenagens) */
 .engrenagens { display: inline-flex; gap: 2px; align-items: center; }
@@ -885,9 +906,11 @@ button:active, .btn:active { transform: translateY(1px); }
 /* Janelinhas flutuantes (preco/DPS): entrada suave e troca de conteudo */
 .painel-flutuante { animation: atlas-entrar .22s ease; }
 .painel-flutuante .conteudo-painel { transition: opacity .18s ease; }
-/* Seletor de tema em caixinha (dropdown), estilo escuro com borda bronze */
-.select-tema { background: var(--fundo-input, #0b0e15); color: var(--texto, #e8e0c8); border: 1px solid var(--borda, #5c4a26); border-radius: 4px; padding: 7px 10px; font: inherit; min-width: 180px; cursor: pointer; }
-.select-tema:focus { outline: 2px solid var(--destaque, #c9a227); outline-offset: 1px; }
+/* Seletor em caixinha (dropdown): fundo, texto e borda SEMPRE do tema ativo
+   (0.41.0 — antes o fundo era um escuro fixo e o texto do tema Claro ficava ilegivel) */
+.select-tema { background: var(--fundo-input); color: var(--texto); border: 1px solid var(--borda); border-radius: var(--raio); padding: 7px 10px; font: inherit; min-width: 180px; cursor: pointer; }
+.select-tema option { background: var(--fundo-input); color: var(--texto); }
+.select-tema:focus { outline: 2px solid var(--destaque); outline-offset: 1px; }
 .interruptor-anim { width: 20px; height: 20px; accent-color: var(--destaque, #c9a227); cursor: pointer; }
 /* DESATIVAR ANIMACOES: desligou, some tudo (global, todos os temas e paineis) */
 html.sem-animacoes *, html.sem-animacoes *::before, html.sem-animacoes *::after { animation: none !important; transition: none !important; }
@@ -998,14 +1021,14 @@ html.sem-animacoes *, html.sem-animacoes *::before, html.sem-animacoes *::after 
 /* Craft: a orbe se arrasta até o item (fantasma segue o cursor) */
 .moeda-btn { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .moeda-btn:active { cursor: grabbing; }
-.moeda-btn.segurando { border-color: var(--destaque-forte); box-shadow: 0 0 0 1px var(--destaque-forte), 0 0 14px rgba(201, 164, 92, 0.35); }
+.moeda-btn.segurando { border-color: var(--destaque-forte); box-shadow: 0 0 0 1px var(--destaque-forte), 0 0 14px color-mix(in srgb, var(--destaque) 35%, transparent); }
 .orbe-fantasma {
   position: fixed; width: 58px; height: 58px; object-fit: contain;
   transform: translate(-50%, -50%); pointer-events: none; z-index: 9999;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); opacity: 0.95;
 }
 .sim-item { transition: box-shadow 0.12s ease, border-color 0.12s ease; }
-.sim-item.alvo { border-color: var(--destaque-forte); box-shadow: 0 0 0 2px var(--destaque-forte), 0 0 22px rgba(201, 164, 92, 0.35); }
+.sim-item.alvo { border-color: var(--destaque-forte); box-shadow: 0 0 0 2px var(--destaque-forte), 0 0 22px color-mix(in srgb, var(--destaque) 35%, transparent); }
 
 /* Grades de ícones com nome (Builds e prêmios do Farm) */
 .icones-bloco { margin-top: 10px; }
@@ -1020,9 +1043,11 @@ html.sem-animacoes *, html.sem-animacoes *::before, html.sem-animacoes *::after 
 .icone-nome { font-size: 0.74rem; line-height: 1.2; color: var(--texto); }
 
 /* Farm: cartão de mecânica com ícone grande e detalhe recolhido */
-.mecanica-cab { display: flex; align-items: center; gap: 12px; }
-.mecanica-cab .nome { flex: 1; }
-.mecanica-cab .selo { margin-top: 0; flex-shrink: 0; }
+.mecanica-cab { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; row-gap: 8px; }
+.mecanica-cab .nome { flex: 1; min-width: 0; }
+/* 0.41.0: o selo nao vaza mais do cartao — se nao couber ao lado do nome,
+   ele desce para a linha de baixo, inteiro, dentro do proprio cartao. */
+.mecanica-cab .selo { margin-top: 0; flex-shrink: 1; max-width: 100%; white-space: normal; text-align: center; }
 .mecanica-icone { width: 56px; height: 56px; }
 .mecanica-detalhe { margin-top: 10px; }
 .mecanica-detalhe > summary { cursor: pointer; color: var(--destaque-forte); font-family: var(--fonte-titulo); font-size: 0.92rem; letter-spacing: 0.03em; padding: 4px 0; }
@@ -1133,3 +1158,38 @@ span.hab-icone-sup.hab-sem-icone { width: 18px; height: 18px; }
 .hab-nome { font-weight: 700; color: var(--destaque-forte); }
 .hab-meta { color: var(--texto-fraco); font-size: 0.82rem; }
 .hab-sup { display: flex; align-items: center; gap: 7px; margin: 3px 0 0 8px; font-size: 0.92rem; }
+
+/* ============ 0.41.0 — contorno em repouso (abas e botoes visiveis sem clicar) ============ */
+/* Regra do Weslley: TODO botao e aba, em qualquer tema, mostra contorno e
+   contraste em repouso — nao so no estado ativo. Nos temas Escuro e Claro as
+   abas do topo usavam a borda mais suave do tema e sumiam no fundo. */
+html[data-theme="escuro"] #app #menu button,
+html[data-theme="limpo"] #app #menu button { border-color: var(--borda); }
+html[data-theme="limpo"] #app #menu button { border-color: var(--botao-borda); }
+html[data-theme="limpo"] .chip { border-color: var(--botao-borda); }
+html[data-theme="limpo"] .hub-cartao { border-color: var(--borda); }
+
+/* 0.43.0: destaque temporario do cartao de build aberto pelo
+   construtor ("Abrir no Atlas"). */
+.cartao-destaque { outline: 2px solid var(--destaque, #c9a227); outline-offset: 2px; }
+
+/* 0.43.0 (pedido do Weslley): Configuracoes com o espacamento
+   vertical mais apertado — so nesta tela, sem mexer nas outras. */
+body.secao-config .painel { padding: 14px 18px; margin-bottom: 10px; }
+body.secao-config .config-linha { padding: 9px 0; }
+body.secao-config .painel h2 { margin-bottom: 6px; }
+body.secao-config .painel h3 { margin: 12px 0 4px; }
+body.secao-config .painel p { margin: 6px 0; }
+
+/* Revisao da leitura em massa do Bau (0.44.0): estados da leitura
+   usam so variaveis do tema, legiveis nos tres temas. */
+.revisao-bau .tabela-moedas { max-width: 560px; }
+.tabela-moedas tr.linha-incerta td { background: var(--superficie-2); }
+.tabela-moedas tr.linha-pendente td { background: var(--superficie-2); }
+.rev-estado { font-size: 0.82rem; color: var(--texto-fraco); white-space: nowrap; }
+tr.linha-incerta .rev-estado, tr.linha-pendente .rev-estado { color: var(--destaque-forte); font-weight: 600; }
+/* Auditoria 2 (0.45.0): divergencia leitura x digitacao (B59),
+   botao mini da revisao e campo de quantidade invalido (B67). */
+.rev-divergencia { margin-top: 4px; display: flex; gap: 8px; align-items: center; font-size: 0.82rem; color: var(--destaque-forte); }
+.btn-mini { padding: 2px 10px; font-size: 0.82rem; }
+.campo-invalido { outline: 2px solid #c0392b !important; }

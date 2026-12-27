@@ -152,6 +152,18 @@ export function analisarItem(texto) {
   // as linhas das secoes de modificadores para o preco por comparacao.
   let ilvl = null;
   const modificadores = [];
+  // 0.42.0 (auditoria cruzada): as linhas de PROPRIEDADE de frasco/
+  // patua nao tem a forma "Nome: valor" ("Recupera 1235 de Vida em
+  // 3.50 Segundos", "Consome 10 de 75 Cargas ao Usar", "Atualmente
+  // tem 0 Cargas") — quando a secao de propriedades so tinha linhas
+  // assim (sem nenhum ':'), a regra antiga nao reconhecia a secao e
+  // essas linhas vazavam para os modificadores, inflando a contagem
+  // e podendo entrar na consulta de preco. Linha de propriedade de
+  // frasco nunca e modificador, em nenhuma secao.
+  const ehPropriedadeFrasco = (l) =>
+    /^(?:Recupera|Recovers)\s+.+\s+(?:em|over)\s+[\d.,]+\s+(?:Segundos|Seconds)\b/i.test(l) ||
+    /^(?:Consome|Uses)\s+\d+\s+(?:de|of)\s+\d+\s+(?:Cargas|Charges)\b/i.test(l) ||
+    /^(?:Atualmente tem|Currently has)\s+\d+\s+(?:Cargas|Charges)\b/i.test(l);
   const secoes = String(texto).split(/^-{3,}\s*$/m)
     .map((s) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
   secoes.forEach((sec, i) => {
@@ -163,13 +175,14 @@ export function analisarItem(texto) {
     }
     if (/^(?:Requisitos|Requer|Requirements|Requires):/.test(primeira)) return;
     if (/^(?:Encastes|Sockets):/.test(primeira)) return;
-    if (i === 1 && sec.some((l) => /:/.test(l))) return; // propriedades (dano, armadura, pilha...)
+    if (i === 1 && (sec.some((l) => /:/.test(l)) || sec.some((l) => ehPropriedadeFrasco(l)))) return; // propriedades (dano, armadura, pilha, frasco...)
     for (const l of sec) {
       // Descricoes avancadas do jogo prefixam cada modificador com uma
       // linha de metadados "{ Modificador de Prefixo ... }": nao e
       // modificador de verdade. A linha de item inutilizavel tambem nao.
       if (l.startsWith('{')) continue;
       if (/não pode usar este item|can ?not use this item/i.test(l)) continue;
+      if (ehPropriedadeFrasco(l)) continue;
       modificadores.push(l);
     }
   });

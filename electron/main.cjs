@@ -3,9 +3,10 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { exec, spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
+const { capturarLeituraBau } = require('./leitura-bau.cjs');
 
 const RAIZ = path.join(__dirname, '..');
-const VERSAO = '0.40.1';
+const VERSAO = '0.45.0';
 const ICONE = path.join(RAIZ, 'assets', 'icone.ico');
 
 const PADRAO = {
@@ -14,7 +15,7 @@ const PADRAO = {
   fonte: 100,
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
-  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
+  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W', bau: 'F8', bauLeitura: 'F7' },
   apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
   equipamentos: [],
   builds: [],
@@ -43,6 +44,19 @@ function mesclar(dados) {
 }
 
 let estadoConfig = 'nova'; // 'nova' | 'ok' | 'corrompida' (A01)
+// 0.42.0 (auditoria cruzada): QUALQUER falha de leitura — nao so o
+// JSON invalido — preserva uma copia .invalida-<instante> do arquivo
+// real, para a config do usuario nunca sumir sem rede de seguranca.
+let copiaResgateConfig = ''; // caminho da copia .invalida-* confirmada (B01)
+function preservarConfigInvalida(motivo) {
+  try {
+    const copia = caminhoConfig() + '.invalida-' + new Date().toISOString().replace(/[:.]/g, '-');
+    fs.copyFileSync(caminhoConfig(), copia);
+    console.error('Atlas: configuracao preservada (' + motivo + '), copia em ' + copia);
+    copiaResgateConfig = copia;
+    return copia;
+  } catch { return ''; }
+}
 function carregarConfig() {
   let bruto;
   try {
@@ -50,6 +64,7 @@ function carregarConfig() {
   } catch (e) {
     if (e && e.code === 'ENOENT') { estadoConfig = 'nova'; return mesclar(null); }
     estadoConfig = 'corrompida';
+    preservarConfigInvalida('falha de leitura: ' + (e && e.message));
     try { console.error('Atlas: nao consegui ler a configuracao: ' + (e && e.message)); } catch {}
     return mesclar(null);
   }
@@ -62,11 +77,7 @@ function carregarConfig() {
     return cfg;
   } catch (e) {
     estadoConfig = 'corrompida';
-    try {
-      const copia = caminhoConfig() + '.invalida-' + new Date().toISOString().replace(/[:.]/g, '-');
-      fs.copyFileSync(caminhoConfig(), copia);
-      console.error('Atlas: configuracao invalida (' + e.message + '); original preservado, copia em ' + copia);
-    } catch {}
+    preservarConfigInvalida('configuracao invalida: ' + e.message);
     return mesclar(null);
   }
 }
@@ -81,6 +92,19 @@ const paineis = {};
 // tolerante (uso interno); salvarConfigEstrito() lanca o erro para
 // a interface saber que NAO salvou.
 function salvarConfigAgora() {
+  // B01 (auditoria 2): com a config marcada 'corrompida', NENHUMA
+  // via de gravacao — nem a estrita — pode substituir o arquivo
+  // real sem uma copia de resgate CONFIRMADA em disco. Se a copia
+  // feita na leitura falhou, tenta de novo agora; se continuar
+  // impossivel, a gravacao e recusada (o chamador recebe o erro)
+  // em vez de apagar o ultimo perfil recuperavel em silencio.
+  if (estadoConfig === 'corrompida') {
+    if (!copiaResgateConfig || !fs.existsSync(copiaResgateConfig)) {
+      if (!preservarConfigInvalida('resgate antes de regravar sobre config corrompida')) {
+        throw new Error('A configuração atual não pôde ser lida e a cópia de segurança dela falhou — nada foi sobrescrito.');
+      }
+    }
+  }
   const destino = caminhoConfig();
   fs.mkdirSync(path.dirname(destino), { recursive: true });
   const texto = JSON.stringify(config, null, 2);
@@ -89,16 +113,58 @@ function salvarConfigAgora() {
   fs.writeFileSync(tmp, texto, 'utf8');
   try { if (fs.existsSync(destino) && estadoConfig !== 'corrompida') fs.copyFileSync(destino, destino + '.bak'); } catch {}
   fs.renameSync(tmp, destino);
-  if (estadoConfig === 'corrompida') estadoConfig = 'ok';
+  if (estadoConfig === 'corrompida') { estadoConfig = 'ok'; avisouSalvarCorrompida = false; }
 }
+let avisouSalvarCorrompida = false;
 function salvarConfig() {
+  // 0.42.0 (auditoria cruzada): com a config marcada 'corrompida', os
+  // salvamentos AUTOMATICOS (bounds da janela, will-quit e afins) NAO
+  // sobrescrevem o arquivo real — ele fica preservado (a copia
+  // .invalida-* foi feita na leitura) ate um salvamento estrito, que
+  // faz backup antes, conseguir gravar uma config valida de novo.
+  if (estadoConfig === 'corrompida') {
+    if (!avisouSalvarCorrompida) {
+      avisouSalvarCorrompida = true;
+      try { registrarPreco('config | salvamento automatico pulado: arquivo de configuracao invalido preservado'); } catch {}
+    }
+    return false;
+  }
   try { salvarConfigAgora(); return true; }
   catch (e) { try { console.error('Atlas: FALHA ao salvar a configuracao: ' + (e && e.message)); } catch {} return false; }
 }
 function salvarConfigEstrito() { salvarConfigAgora(); }
 
+// 0.42.0 (auditoria cruzada): as operacoes de dados (equipamentos,
+// bau, builds, limpeza, remarcacao, inicio com Windows) salvavam no
+// modo tolerante e devolviam sucesso mesmo quando a gravacao falhava
+// — a tela confirmava e o dado sumia no restart. Agora elas usam o
+// salvamento estrito com foto/restauracao dos campos de dados: se
+// gravar falhar, a alteracao e desfeita na memoria e o erro sobe
+// para a interface avisar em vez de confirmar.
+const CAMPOS_DADOS = ['equipamentos', 'bau', 'builds', 'campanhaMarcados', 'bauLeituras', 'iniciarComWindows'];
+function fotoDados() {
+  const f = {};
+  for (const c of CAMPOS_DADOS) f[c] = config[c] === undefined ? undefined : JSON.parse(JSON.stringify(config[c]));
+  return f;
+}
+function restaurarDados(f) {
+  for (const c of CAMPOS_DADOS) {
+    if (f[c] === undefined) delete config[c];
+    else config[c] = f[c];
+  }
+}
+function salvarDadosEstrito(foto) {
+  try { salvarConfigEstrito(); return true; }
+  catch (e) {
+    restaurarDados(foto);
+    try { registrarPreco('dados | FALHA ao salvar (' + (e && e.message) + ') — alteracao desfeita'); } catch {}
+    return false;
+  }
+}
+const ERRO_SALVAR_DADOS = 'Não consegui salvar essa alteração no disco agora — ela foi desfeita para não se perder no próximo início.';
+
 function difundirConfig() {
-  const envio = { ...config, modoEfetivo: modoEntradaEfetivo(), xinputAtivo: !!procXInput };
+  const envio = { ...config, modoEfetivo: modoEntradaEfetivo(), xinputAtivo: xinputDisponivel() };
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('config:atualizada', envio);
   }
@@ -142,21 +208,39 @@ function capturarTextoValidadoAgora() {
   return new Promise((resolve) => {
     const ps = [
       "$ErrorActionPreference='SilentlyContinue'",
-      "Add-Type -Namespace WinAtlas -Name Cb -MemberDefinition '[DllImport(\"user32.dll\")] public static extern uint GetClipboardSequenceNumber();'",
+      "Add-Type -Namespace WinAtlas -Name Cb -MemberDefinition '[DllImport(\"user32.dll\")] public static extern uint GetClipboardSequenceNumber(); [DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow();'",
       '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8',
       '$antes=[WinAtlas.Cb]::GetClipboardSequenceNumber()',
+      // B06 (auditoria 2): o SendKeys vai para a janela ATIVA —
+      // registra QUAL janela estava em foco antes do Ctrl+C e so
+      // entrega o texto se a MESMA janela continuar em foco no
+      // fim. Se o foco trocou no meio (ele alt-tabou, outro app
+      // respondeu ao Ctrl+C), o texto pode ser de outro programa
+      // e a captura e descartada.
+      '$janelaAntes=[WinAtlas.Cb]::GetForegroundWindow()',
       "(New-Object -ComObject WScript.Shell).SendKeys('^c')",
       '$limite=[DateTime]::UtcNow.AddMilliseconds(1500)',
       '$mudou=$false',
       'while([DateTime]::UtcNow -lt $limite){ if([WinAtlas.Cb]::GetClipboardSequenceNumber() -ne $antes){ $mudou=$true; break }; Start-Sleep -Milliseconds 50 }',
-      'if($mudou){ Start-Sleep -Milliseconds 80; $t=Get-Clipboard -Raw -Format Text; if($t){ [Console]::Out.Write($t) } }'
+      'if($mudou){ Start-Sleep -Milliseconds 80; if([WinAtlas.Cb]::GetForegroundWindow() -eq $janelaAntes){ $t=Get-Clipboard -Raw -Format Text; if($t){ [Console]::Out.Write($t) } } }'
     ].join('; ');
     exec('powershell -NoProfile -Command "' + ps.replace(/"/g, '\\"') + '"', { windowsHide: true, timeout: 6000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
       resolve(err ? '' : String(stdout || ''));
     });
   });
 }
-function capturarItem() { return capturarTextoValidado(); }
+// B06: antes de CONSUMIR o texto capturado, ele precisa ter a
+// cara de um item do jogo (cabecalho de classe/raridade do texto
+// que o proprio jogo copia). Texto de outro aplicativo que por
+// acaso respondeu ao Ctrl+C nao vira item, preco nem captura.
+function textoPareceItem(texto) {
+  const t = String(texto || '');
+  if (t.length < 20) return false;
+  return /(Item Class|Classe de Item|Rarity|Raridade)\s*:/.test(t);
+}
+function capturarItem() {
+  return capturarTextoValidado().then((t) => (textoPareceItem(t) ? t : ''));
+}
 
 /* ============ Preco: metodo do trade oficial (trade2) ============ */
 // Metodo implementado do zero a partir do estudo de como a precificacao
@@ -582,7 +666,15 @@ async function precificarItem(dados, ligaPedida) {
   const base = String(dados.base || '');
   const raridade = String(dados.raridade || '');
   const classe = String(dados.classe || '');
-  const linhasMods = Array.isArray(dados.modificadores) ? dados.modificadores : [];
+  // 0.42.0 (auditoria cruzada): as linhas de efeito de RUNA do texto
+  // ("... (rune)") NAO sao modificadores da peca — sao o efeito da
+  // runa encaixada. Elas casavam com o grupo 'rune' do catalogo e
+  // viravam filtro AND da busca de raros, estreitando o recorte sem
+  // o usuario saber (a consulta caia para o nivel relaxado ou so
+  // pela base). Fora da consulta e da contagem "X de Y"; a exibicao
+  // das runas na peca (◆ e "Runas encaixadas") nao muda.
+  const linhasMods = (Array.isArray(dados.modificadores) ? dados.modificadores : [])
+    .filter((l) => !/\(rune\)\s*$/i.test(String(l || '').trim()));
   registrarPreco('consulta: nome="' + nome + '" base="' + base + '" raridade="' + raridade + '" classe="' + classe + '" ilvl=' + (dados.ilvl || '-') + ' mods=' + linhasMods.length + ' liga="' + liga + '"');
   await obterCatalogos();
 
@@ -939,6 +1031,84 @@ async function capturarEquipamento(origem) {
   }
 }
 
+// Captura do Bau por atalho global (0.43.0, pedido do Weslley):
+// NAO existia atalho para o Bau — o botao em tela nao consegue
+// capturar, porque clicar nele tira o foco do jogo e o Ctrl+C da
+// captura validada nao alcanca o jogo. Com o jogo em foco: mouse
+// sobre a pilha/item -> tecla -> o texto validado vai para a janela
+// principal, que ingere na tabela de moedas ou na lista de itens
+// (mesmo caminho do antigo botao). Guardas iguais aos dos paineis:
+// nao dispara com a janela principal do Atlas em foco e tem
+// anti-repeticao de 700ms.
+let capturaBauEmAndamento = false;
+let ultimoBauEm = 0;
+async function capturarBauAtalho() {
+  if (capturaTeclaAtiva) return;
+  registrarAtividadeTeclado();
+  if (janelaPrincipal && !janelaPrincipal.isDestroyed() && janelaPrincipal.isFocused()) return;
+  const agora = Date.now();
+  if (agora - ultimoBauEm < 700) return;
+  ultimoBauEm = agora;
+  if (capturaBauEmAndamento) return;
+  capturaBauEmAndamento = true;
+  try {
+    const texto = await capturarTextoValidado();
+    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
+      janelaPrincipal.webContents.send('bau:captura-atalho', { texto: texto || '' });
+    }
+    registrarPreco('bau | captura por atalho ' + (texto ? 'com item (' + texto.length + ' caracteres)' : 'sem item detectado'));
+  } catch (e) {
+    registrarPreco('bau | captura por atalho falhou: ' + String((e && e.message) || e));
+  } finally {
+    capturaBauEmAndamento = false;
+  }
+}
+
+// Leitura em massa do Bau (0.44.0, diretriz 16): a tecla fotografa
+// a tela do jogo e o leitor (electron/leitura-bau.cjs, metodo do
+// programa de referencia: deteccao da grade azul + modelos de
+// digitos) le as quantidades de todas as moedas. O resultado vai
+// para a janela principal, que abre a REVISAO na aba Bau — nada e
+// salvo sem a confirmacao dele. Mesmos guards da captura por
+// tecla: nao dispara com a janela principal em foco e tem
+// anti-repeticao de 700ms.
+let leituraBauEmAndamento = false;
+let ultimaLeituraBauEm = 0;
+async function acionarLeituraBau() {
+  if (capturaTeclaAtiva) return;
+  registrarAtividadeTeclado();
+  if (janelaPrincipal && !janelaPrincipal.isDestroyed() && janelaPrincipal.isFocused()) return;
+  const agora = Date.now();
+  if (agora - ultimaLeituraBauEm < 700) return;
+  ultimaLeituraBauEm = agora;
+  if (leituraBauEmAndamento) return;
+  leituraBauEmAndamento = true;
+  try {
+    const r = await capturarLeituraBau();
+    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
+      janelaPrincipal.webContents.send('bau:leitura-tela', r);
+      if (r && r.ok) {
+        // A leitura acabou: o fluxo agora e conferir e confirmar
+        // na tela do Atlas, entao a janela principal vem para a
+        // frente com a revisao aberta.
+        if (janelaPrincipal.isMinimized()) janelaPrincipal.restore();
+        janelaPrincipal.show();
+        janelaPrincipal.focus();
+      }
+    }
+    registrarPreco('bau | leitura em massa ' + (r && r.ok
+      ? 'ok (' + r.leitura.lidas + ' lidas, ' + r.leitura.incertas + ' incertas, ' + r.leitura.vazias + ' vazias, ' + r.leitura.pendentes + ' pendentes)'
+      : 'sem leitura: ' + ((r && r.erro) || 'erro desconhecido')));
+  } catch (e) {
+    registrarPreco('bau | leitura em massa falhou: ' + String((e && e.message) || e));
+    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
+      janelaPrincipal.webContents.send('bau:leitura-tela', { ok: false, erro: 'A leitura da tela falhou: ' + String((e && e.message) || e) });
+    }
+  } finally {
+    leituraBauEmAndamento = false;
+  }
+}
+
 // L3 do controle: vale o mesmo que o Alt+W (abrir a sessao de
 // captura / capturar a peca sob o cursor). Duas fontes chamam a
 // mesma funcao, com o mesmo debounce de 900ms: as janelas que leem
@@ -977,6 +1147,14 @@ ipcMain.on('painel:acao-controle', (_e, acao) => {
 let procXInput = null;
 let xinputBuffer = '';
 let xinputAvisouErro = false;
+// B40 (auditoria 2): a disponibilidade publicada do ajudante
+// tem UMA fonte de verdade — xinputPronto. O processo lancado
+// so conta como ativo depois que ELE confirma a inicializacao
+// (evento 'pronto'); erro ou saida da instancia atual derruba
+// a disponibilidade E publica a mudanca (difundirConfig), para
+// os paineis reativarem a rolagem local de reserva.
+let xinputPronto = false;
+function xinputDisponivel() { return !!(procXInput && xinputPronto); }
 
 function rolarPaineisVisiveis(dir) {
   for (const win of Object.values(paineis)) {
@@ -989,7 +1167,11 @@ function rolarPaineisVisiveis(dir) {
 function aoEventoXInput(ev) {
   if (!ev || typeof ev !== 'object') return;
   if (ev.e === 'pronto') {
+    // B40: so agora o ajudante conta como ativo — e a mudanca
+    // e publicada para os paineis suspenderem a rolagem local.
+    xinputPronto = true;
     registrarPreco('controle | xinput ativo (' + (ev.dll || '?') + ')');
+    difundirConfig();
     return;
   }
   if (ev.e === 'controle') {
@@ -1030,7 +1212,7 @@ function iniciarXInput() {
     return;
   }
   procXInput = proc;
-  difundirConfig(); // S02: paineis sabem que a rolagem vem do ajudante
+  xinputPronto = false; // B40: ativo so quando o ajudante disser 'pronto'
   xinputBuffer = '';
   proc.stdout.on('data', (pedaco) => {
     xinputBuffer += pedaco.toString('utf8');
@@ -1046,10 +1228,14 @@ function iniciarXInput() {
   });
   proc.on('error', (e) => {
     if (!xinputAvisouErro) { xinputAvisouErro = true; registrarPreco('controle | xinput indisponivel: ' + ((e && e.message) || e)); }
-    if (procXInput === proc) procXInput = null;
+    // B40: erro da instancia atual derruba a disponibilidade E
+    // PUBLICA — a regra antiga limpava o processo sem avisar, e
+    // os paineis ficavam com a rolagem local desligada para
+    // sempre (nem sempre vem um 'exit' depois do 'error').
+    if (procXInput === proc) { procXInput = null; xinputPronto = false; difundirConfig(); }
   });
   proc.on('exit', (codigo) => {
-    if (procXInput === proc) procXInput = null;
+    if (procXInput === proc) { procXInput = null; xinputPronto = false; }
     if (codigo) registrarPreco('controle | ajudante xinput encerrou (codigo ' + codigo + ')');
     difundirConfig();
   });
@@ -1059,6 +1245,7 @@ function encerrarXInput() {
   if (!procXInput) return;
   const proc = procXInput;
   procXInput = null;
+  xinputPronto = false;
   try { proc.stdin.end(); } catch {}
   try { proc.kill(); } catch {}
   difundirConfig();
@@ -1186,7 +1373,7 @@ function encerrarOuvinteControle() {
 // 1 a 6 da campanha; Map*/Hideout* e endgame (ato 0, nao dispara o
 // alerta). So a area e o nivel da area sao lidos — nada sai do PC.
 // Metodo conferido no arquivo real dele (o mesmo que o Central le).
-const clientTxt = { caminho: '', desloc: 0, area: '', nivelArea: 0, ato: 0, timer: null, pastaUsada: null, resto: '', dec: null };
+const clientTxt = { caminho: '', desloc: 0, area: '', nivelArea: 0, ato: 0, timer: null, timerRetentativa: null, pastaUsada: null, resto: '', dec: null, emitindo: false };
 function caminhosClientTxt() {
   const lista = [];
   if (config.pastaJogo) lista.push(path.join(config.pastaJogo, 'logs', 'Client.txt'));
@@ -1212,7 +1399,7 @@ function processarLinhasClient(texto) {
   }
   if (mudou) {
     registrarPreco('client.txt | area ' + clientTxt.area + ' | nivel da area ' + clientTxt.nivelArea + ' | bloco de ato ' + clientTxt.ato);
-    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send('jogo:area', { area: clientTxt.area, nivelArea: clientTxt.nivelArea, ato: clientTxt.ato });
+    if (clientTxt.emitindo && janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send('jogo:area', { area: clientTxt.area, nivelArea: clientTxt.nivelArea, ato: clientTxt.ato });
   }
 }
 // A17: o arquivo e lido em pedacos e uma linha pode vir PARTIDA
@@ -1228,12 +1415,31 @@ function processarTrechoClient(trecho) {
   if (partes.length) processarLinhasClient(partes.join('\n'));
 }
 
+// 0.42.0 (auditoria cruzada): se o Client.txt ainda nao existe na
+// abertura (jogo nunca aberto nesta sessao, pasta recem-trocada), o
+// monitor nao morre mais: retenta a cada 30s ate o arquivo aparecer.
+function agendarRetentativaClientTxt() {
+  if (clientTxt.timerRetentativa) return;
+  clientTxt.timerRetentativa = setInterval(() => {
+    if (resolverClientTxt()) {
+      clearInterval(clientTxt.timerRetentativa);
+      clientTxt.timerRetentativa = null;
+      iniciarClientTxt();
+    }
+  }, 30000);
+}
+
 function iniciarClientTxt() {
   if (clientTxt.timer) { clearInterval(clientTxt.timer); clientTxt.timer = null; }
   clientTxt.pastaUsada = config.pastaJogo || '';
   const caminho = resolverClientTxt();
   clientTxt.caminho = caminho;
-  if (!caminho) { registrarPreco('client.txt | nao encontrado (defina a Pasta do jogo nas Configuracoes)'); return; }
+  if (!caminho) {
+    registrarPreco('client.txt | nao encontrado (defina a Pasta do jogo nas Configuracoes); nova tentativa a cada 30s');
+    agendarRetentativaClientTxt();
+    return;
+  }
+  if (clientTxt.timerRetentativa) { clearInterval(clientTxt.timerRetentativa); clientTxt.timerRetentativa = null; }
   try {
     const st = fs.statSync(caminho);
     clientTxt.desloc = st.size;
@@ -1243,7 +1449,12 @@ function iniciarClientTxt() {
     fs.readSync(fd, buf, 0, buf.length, ini);
     fs.closeSync(fd);
     clientTxt.resto = ''; clientTxt.dec = new StringDecoder('utf8');
+    // 0.43.0: o trecho inicial e HISTORICO (a ultima area da campanha
+    // de uma sessao anterior nao pode disparar o alerta de campanha
+    // agora, com o jogador em mapas). So linhas novas emitem.
+    clientTxt.emitindo = false;
     processarTrechoClient(buf);
+    clientTxt.emitindo = true;
     registrarPreco('client.txt | monitorando ' + caminho);
     clientTxt.timer = setInterval(() => {
       try {
@@ -1282,12 +1493,21 @@ function definirCapturaTecla(ativa) {
 
 let ultimoRegistroAtalhos = {};
 function registrarAtalhos() {
-  if (capturaTeclaAtiva) { try { globalShortcut.unregisterAll(); } catch {} return ultimoRegistroAtalhos; }
+  if (capturaTeclaAtiva) {
+    try { globalShortcut.unregisterAll(); } catch {}
+    // B15 (auditoria 2): durante a captura NADA esta registrado
+    // — o estado publicado diz isso, em vez de devolver o
+    // resultado anterior como se ainda valesse.
+    ultimoRegistroAtalhos = { preco: false, dps: false, equipamento: false, bau: false, bauLeitura: false, rolagemCima: false, rolagemBaixo: false, captura: true };
+    return ultimoRegistroAtalhos;
+  }
   try { globalShortcut.unregisterAll(); } catch {}
   const acoes = [
     ['preco', () => alternarPainel('preco')],
     ['dps', () => alternarPainel('dps')],
-    ['equipamento', () => { capturarEquipamento('teclado'); }]
+    ['equipamento', () => { capturarEquipamento('teclado'); }],
+    ['bau', () => { capturarBauAtalho(); }],
+    ['bauLeitura', () => { acionarLeituraBau(); }]
   ];
   const resultado = {};
   for (const [acao, fn] of acoes) {
@@ -1298,11 +1518,12 @@ function registrarAtalhos() {
     resultado[acao] = okReg;
     registrarPreco('atalho ' + acao + ' = ' + tecla + ' -> registrado: ' + okReg + (okReg ? '' : ' (outra instancia/processo pode estar segurando esta tecla)'));
   }
-  ultimoRegistroAtalhos = resultado;
   // Rolagem das janelinhas (0.24.0): Shift+Page Up/Down rola a
   // janelinha visivel — o gesto do PR do proprio Weslley no programa
   // original, pensado para quem joga no controle (Page Up/Down puros
   // sao as teclas de preco/DPS dele e nao podem ser tomadas).
+  // 0.42.0: o resultado desses dois registros tambem entra no estado
+  // publico (atalhos:estado) — antes uma falha aqui ficava invisivel.
   const rolar = (dir) => {
     for (const win of Object.values(paineis)) {
       if (win && !win.isDestroyed() && win.isVisible()) {
@@ -1310,8 +1531,13 @@ function registrarAtalhos() {
       }
     }
   };
-  try { globalShortcut.register('Shift+PageUp', () => rolar(-1)); } catch {}
-  try { globalShortcut.register('Shift+PageDown', () => rolar(1)); } catch {}
+  let okRolCima = false;
+  let okRolBaixo = false;
+  try { okRolCima = !!globalShortcut.register('Shift+PageUp', () => rolar(-1)); } catch {}
+  try { okRolBaixo = !!globalShortcut.register('Shift+PageDown', () => rolar(1)); } catch {}
+  resultado.rolagemCima = okRolCima;
+  resultado.rolagemBaixo = okRolBaixo;
+  ultimoRegistroAtalhos = resultado;
   return ultimoRegistroAtalhos;
 }
 
@@ -1383,7 +1609,7 @@ function createWindow() {
 }
 
 /* ================= IPC ================= */
-ipcMain.handle('config:obter', () => ({ ...config, modoEfetivo: modoEntradaEfetivo(), xinputAtivo: !!procXInput }));
+ipcMain.handle('config:obter', () => ({ ...config, modoEfetivo: modoEntradaEfetivo(), xinputAtivo: xinputDisponivel() }));
 
 ipcMain.handle('ligas:ler', async () => obterLigas());
 
@@ -1428,10 +1654,11 @@ ipcMain.handle('config:salvar', (_e, parcial) => {
 // Limpeza de dados (botao das Configuracoes): operacao propria,
 // porque bau e um campo reservado do salvar generico.
 ipcMain.handle('dados:limpar', () => {
+  const foto = fotoDados();
   config.bau = [];
   config.bauLeituras = [];
   config.campanhaMarcados = {};
-  salvarConfig();
+  if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
   difundirConfig();
   return config;
 });
@@ -1443,30 +1670,49 @@ ipcMain.handle('dados:limpar', () => {
 // processo principal e se perdia no restart (regressao apontada na
 // reauditoria da 0.40.0; corrigida na 0.40.1).
 ipcMain.handle('dados:remarcar-liga', () => {
+  const foto = fotoDados();
   let movidos = 0;
   for (const lista of [config.bau || [], config.equipamentos || []]) {
     for (const item of lista) {
       if (item && item.liga && item.liga !== config.liga) { item.liga = config.liga; movidos++; }
     }
   }
-  if (movidos) { salvarConfig(); difundirEquipamentos(); difundirConfig(); }
+  if (movidos) {
+    if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS, movidos: 0, bau: config.bau, equipamentos: config.equipamentos };
+    difundirEquipamentos(); difundirConfig();
+  }
   return { ok: true, movidos, bau: config.bau, equipamentos: config.equipamentos };
 });
 
 ipcMain.handle('config:migrar', (_e, dados) => {
   const antigo = dados && typeof dados === 'object' ? dados.config : null;
-  if (antigo && typeof antigo === 'object' && !Array.isArray(antigo)) {
-    const parcial = {};
-    if (typeof antigo.tema === 'string' && antigo.tema) parcial.tema = antigo.tema;
-    if (antigo.fonte != null && Number.isFinite(Number(antigo.fonte))) parcial.fonte = Math.min(120, Math.max(70, Number(antigo.fonte)));
-    if (antigo.opacidade != null && Number.isFinite(Number(antigo.opacidade))) parcial.opacidade = Math.min(100, Math.max(40, Number(antigo.opacidade)));
-    if (Object.keys(parcial).length) {
-      config = mesclar({ ...config, ...parcial });
-      salvarConfigEstrito(); // A25: falha aqui = origem legada preservada
-      difundirConfig();
-    }
+  // B25 (auditoria 2): a migracao devolve o que migrou e se foi
+  // COMPLETA. A origem legada so pode ser descartada pelo renderer
+  // quando completa=true — se nenhum campo foi aceito, ou se a
+  // origem tinha outros campos alem dos migraveis, ela fica
+  // preservada para uma decisao de recuperacao, nunca apagada em
+  // silencio depois de uma migracao vazia ou parcial.
+  const CAMPOS_MIGRAVEIS = ['tema', 'fonte', 'opacidade'];
+  if (!antigo || typeof antigo !== 'object' || Array.isArray(antigo)) {
+    return { config, migrados: [], completa: false };
   }
-  return config;
+  const parcial = {};
+  if (typeof antigo.tema === 'string' && antigo.tema) parcial.tema = antigo.tema;
+  if (antigo.fonte != null && Number.isFinite(Number(antigo.fonte))) parcial.fonte = Math.min(120, Math.max(70, Number(antigo.fonte)));
+  if (antigo.opacidade != null && Number.isFinite(Number(antigo.opacidade))) parcial.opacidade = Math.min(100, Math.max(40, Number(antigo.opacidade)));
+  const migrados = Object.keys(parcial);
+  const sobras = Object.keys(antigo).filter((k) => !CAMPOS_MIGRAVEIS.includes(k));
+  const completa = migrados.length > 0 && sobras.length === 0;
+  if (migrados.length) {
+    const antes = config;
+    config = mesclar({ ...config, ...parcial });
+    // 0.42.0: rollback em memoria se o salvamento estrito lancar —
+    // memoria e disco nao divergem ate o restart (igual salvar/importar).
+    try { salvarConfigEstrito(); } // A25: falha aqui = origem legada preservada
+    catch (e) { config = antes; throw e; }
+    difundirConfig();
+  }
+  return { config, migrados, completa };
 });
 
 ipcMain.handle('captura:item', async () => capturarItem());
@@ -1564,8 +1810,9 @@ ipcMain.handle('preco:item', (e, dados) => {
 
 ipcMain.handle('equipamento:adicionar', (_e, item) => {
   if (item && item.nome) {
+    const foto = fotoDados();
     config.equipamentos = [{ ...item, quando: Date.now(), liga: item.liga || config.liga }, ...config.equipamentos].slice(0, 50);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
     difundirEquipamentos();
     difundirConfig();
     registrarPreco('equipamento salvo: ' + item.nome + ' | classe ' + (item.classe || '') + ' | total de pecas ' + config.equipamentos.length);
@@ -1575,8 +1822,9 @@ ipcMain.handle('equipamento:adicionar', (_e, item) => {
 
 ipcMain.handle('equipamento:remover', (_e, indice) => {
   if (Number.isInteger(indice) && indice >= 0 && indice < config.equipamentos.length) {
+    const foto = fotoDados();
     config.equipamentos.splice(indice, 1);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
     difundirEquipamentos();
     difundirConfig();
   }
@@ -1589,12 +1837,37 @@ ipcMain.handle('equipamento:remover', (_e, indice) => {
 // se a janela fechasse ou a segunda chamada falhasse no meio.
 ipcMain.handle('equipamento:substituir', (_e, dados) => {
   const item = dados && dados.item;
-  const indice = dados && dados.indice;
+  let indice = dados && dados.indice;
   if (!item || !item.nome) return { ok: false, erro: 'Item inválido.', equipamentos: config.equipamentos };
+  // B13 (auditoria 2): se a chamada traz a sessao de captura, ela
+  // precisa ser a sessao ATUAL e estar aberta — uma captura cuja
+  // sessao foi encerrada/trocada durante a espera (icones, perfil
+  // importado) nao grava mais nada.
+  if (dados && dados.sessaoId != null && (!sessaoEquipAberta || dados.sessaoId !== sessaoEquipId)) {
+    registrarPreco('equipamento | substituicao recusada: sessao ' + dados.sessaoId + ' nao e a atual (' + sessaoEquipId + ')');
+    return { ok: false, erro: 'A sessão de captura foi encerrada — a peça não foi salva. Capture de novo.', equipamentos: config.equipamentos };
+  }
+  // B14 (auditoria 2): o indice sozinho pode passar a designar
+  // OUTRA peca se a lista mudou durante a espera. Com a identidade
+  // do ocupante (quando+texto), confere o indice; se ele mudou de
+  // dono, procura a peca pela identidade; se ela sumiu, RECUSA em
+  // vez de remover a peca errada.
+  const temIdentidade = dados && (dados.ocupanteQuando != null || dados.ocupanteTexto != null);
+  if (temIdentidade) {
+    const bate = (p) => !!p && (dados.ocupanteQuando == null || p.quando === dados.ocupanteQuando) && (dados.ocupanteTexto == null || p.texto === dados.ocupanteTexto);
+    if (!(Number.isInteger(indice) && indice >= 0 && indice < config.equipamentos.length && bate(config.equipamentos[indice]))) {
+      indice = config.equipamentos.findIndex(bate);
+    }
+    if (indice < 0) {
+      registrarPreco('equipamento | substituicao recusada: ocupante nao encontrado pela identidade');
+      return { ok: false, erro: 'A peça que ocupava o slot mudou durante a captura — a nova peça não foi salva. Capture de novo.', equipamentos: config.equipamentos };
+    }
+  }
+  const foto = fotoDados();
   const lista = [...config.equipamentos];
   if (Number.isInteger(indice) && indice >= 0 && indice < lista.length) lista.splice(indice, 1);
   config.equipamentos = [{ ...item, quando: Date.now(), liga: item.liga || config.liga }, ...lista].slice(0, 50);
-  salvarConfig();
+  if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS, equipamentos: config.equipamentos };
   difundirEquipamentos();
   difundirConfig();
   registrarPreco('equipamento salvo (substituicao atomica): ' + item.nome + ' | total de pecas ' + config.equipamentos.length);
@@ -1609,8 +1882,9 @@ ipcMain.handle('equipamento:substituir', (_e, dados) => {
 // explica isso em vez de fingir um numero.
 ipcMain.handle('bau:adicionar', (_e, item) => {
   if (item && item.nome) {
+    const foto = fotoDados();
     config.bau = [{ ...item, quando: Date.now(), liga: item.liga || config.liga }, ...(config.bau || [])].slice(0, 200);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
     difundirConfig();
   }
   return config.bau;
@@ -1618,8 +1892,9 @@ ipcMain.handle('bau:adicionar', (_e, item) => {
 
 ipcMain.handle('bau:remover', (_e, indice) => {
   if (Number.isInteger(indice) && indice >= 0 && indice < (config.bau || []).length) {
+    const foto = fotoDados();
     config.bau.splice(indice, 1);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
     difundirConfig();
   }
   return config.bau;
@@ -1707,12 +1982,30 @@ ipcMain.handle('noticias:ler', async () => {
 
 /* ================= App: sistema e dados (0.21.0) ================= */
 ipcMain.handle('app:iniciar-windows', (_e, valor) => {
+  const foto = fotoDados();
+  // B69 (auditoria 2): a reversao NAO pode presumir que o estado
+  // anterior era o oposto do pedido — preferencia e sistema podem
+  // divergir. Le o estado REAL do Windows antes de mudar, restaura
+  // ESSE valor se a gravacao falhar e confere a reversao.
+  let anteriorReal = null;
+  try { anteriorReal = !!app.getLoginItemSettings().openAtLogin; } catch {}
   try {
     app.setLoginItemSettings({ openAtLogin: !!valor });
     config.iniciarComWindows = !!valor;
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) {
+      // Desfaz tambem o registro no Windows: tela, disco e sistema
+      // nao podem divergir sobre esta opcao.
+      if (anteriorReal !== null) {
+        try {
+          app.setLoginItemSettings({ openAtLogin: anteriorReal });
+          const conferido = !!app.getLoginItemSettings().openAtLogin;
+          if (conferido !== anteriorReal) registrarPreco('app | iniciar-windows: REVERSAO NAO CONFIRMOU (esperado ' + anteriorReal + ', sistema ' + conferido + ')');
+        } catch (eRev) { registrarPreco('app | iniciar-windows: falha ao reverter (' + (eRev && eRev.message) + ')'); }
+      }
+      return { ok: false, erro: ERRO_SALVAR_DADOS };
+    }
     return { ok: true, valor: app.getLoginItemSettings().openAtLogin };
-  } catch { return { ok: false }; }
+  } catch { restaurarDados(foto); return { ok: false }; }
 });
 
 ipcMain.handle('app:verificar-atualizacao', async () => {
@@ -1756,6 +2049,43 @@ ipcMain.handle('config:exportar', async () => {
   } catch { return { ok: false }; }
 });
 
+// B47 (auditoria 2): validacao estrutural da importacao ANTES de
+// mesclar/salvar. A 0.44.1 aceitava colecoes com entradas nulas
+// (uma build nula quebrava a tela de Builds ao ler b.nome) e
+// numeros invalidos (opacidade textual virava NaN na janela).
+// Retorna a mensagem do primeiro problema, nomeando o campo.
+function erroValidacaoImportacao(dados) {
+  const ehObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  for (const campo of ['equipamentos', 'bau']) {
+    if (dados[campo] !== undefined) {
+      if (!Array.isArray(dados[campo])) return 'O campo "' + campo + '" deveria ser uma lista.';
+      if (dados[campo].some((e) => !ehObjeto(e))) return 'O campo "' + campo + '" tem entradas inválidas (item vazio ou fora do formato).';
+    }
+  }
+  if (dados.builds !== undefined) {
+    if (!Array.isArray(dados.builds)) return 'O campo "builds" deveria ser uma lista.';
+    if (dados.builds.some((b) => !ehObjeto(b) || typeof b.nome !== 'string')) return 'O campo "builds" tem uma build inválida (sem nome ou fora do formato).';
+  }
+  if (dados.bauLeituras !== undefined) {
+    if (!Array.isArray(dados.bauLeituras)) return 'O campo "bauLeituras" deveria ser uma lista.';
+    if (dados.bauLeituras.some((l) => !ehObjeto(l))) return 'O campo "bauLeituras" tem entradas inválidas.';
+  }
+  if (dados.bauMesas !== undefined && !ehObjeto(dados.bauMesas)) return 'O campo "bauMesas" deveria ser um objeto de tabelas por liga.';
+  if (dados.campanhaMarcados !== undefined && !ehObjeto(dados.campanhaMarcados)) return 'O campo "campanhaMarcados" deveria ser um objeto.';
+  if (dados.atalhos !== undefined) {
+    if (!ehObjeto(dados.atalhos)) return 'O campo "atalhos" deveria ser um objeto.';
+    if (Object.values(dados.atalhos).some((v) => typeof v !== 'string')) return 'O campo "atalhos" tem uma tecla fora do formato.';
+  }
+  for (const campo of ['fonte', 'opacidade']) {
+    if (dados[campo] !== undefined && !Number.isFinite(Number(dados[campo]))) return 'O campo "' + campo + '" deveria ser um número.';
+  }
+  if (dados.janela !== undefined && dados.janela !== null) {
+    const j = dados.janela;
+    if (!ehObjeto(j) || !Number.isFinite(j.width) || !Number.isFinite(j.height)) return 'O campo "janela" está fora do formato.';
+  }
+  return null;
+}
+
 ipcMain.handle('config:importar', async () => {
   try {
     const r = await dialog.showOpenDialog(janelaPrincipal, {
@@ -1764,9 +2094,20 @@ ipcMain.handle('config:importar', async () => {
       properties: ['openFile']
     });
     if (r.canceled || !r.filePaths || !r.filePaths.length) return { ok: false, cancelado: true };
+    // 0.42.0: o mesmo teto da importacao de build (16 MB), conferido
+    // ANTES de ler/parsear — um arquivo gigante nao trava o processo.
+    let tamanho = 0;
+    try { tamanho = fs.statSync(r.filePaths[0]).size; } catch { return { ok: false, erro: 'Não consegui ler esse arquivo.' }; }
+    if (tamanho > 16 * 1024 * 1024) return { ok: false, erro: 'Arquivo grande demais para importar (limite de 16 MB).' };
     const dados = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
     if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return { ok: false, erro: 'Arquivo inválido.' };
     delete dados.apoio; // A03: importar nunca define a chave do Apoiar
+    // B47: estrutura interna validada antes de substituir o perfil;
+    // com problema, nada e mesclado nem salvo e o campo e nomeado.
+    const erroVal = erroValidacaoImportacao(dados);
+    if (erroVal) return { ok: false, erro: 'Arquivo recusado: ' + erroVal };
+    if (dados.fonte !== undefined) dados.fonte = Math.min(120, Math.max(70, Number(dados.fonte)));
+    if (dados.opacidade !== undefined) dados.opacidade = Math.min(100, Math.max(40, Number(dados.opacidade)));
     const antes = config;
     config = mesclar({ ...config, ...dados });
     config.apoio = antes.apoio;
@@ -1946,12 +2287,11 @@ async function buscarTexto(url, timeoutMs, maxBytes) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     // A31: o teto vale DURANTE a leitura, em pedacos — nada de
     // materializar a resposta inteira para so depois medir.
+    // B31 (auditoria 2): resposta SEM leitor limitado e
+    // REJEITADA — o caminho antigo lia o corpo inteiro com
+    // res.text() e so media depois, sem teto durante a leitura.
     const leitor = res.body && res.body.getReader ? res.body.getReader() : null;
-    if (!leitor) {
-      const texto = await res.text();
-      if (Buffer.byteLength(texto, 'utf8') > maxBytes) throw new Error('resposta grande demais');
-      return { texto, urlFinal: res.url || url };
-    }
+    if (!leitor) throw new Error('resposta sem leitura limitada'); 
     const pedacos = [];
     let total = 0;
     for (;;) {
@@ -1986,9 +2326,16 @@ async function buscarCodigoDoLink(share) {
 
 function decodificarPob(texto) {
   const t = String(texto || '').trim();
-  if (t.startsWith('<')) return t.includes('<PathOfBuilding') ? t : null;
+  // B31 (auditoria 2): os tetos valem ANTES de cada conversao.
+  // XML cru tambem tem teto (32 MB, o mesmo da descompressao).
+  if (t.startsWith('<')) return t.length <= 32 * 1024 * 1024 && t.includes('<PathOfBuilding') ? t : null;
   let b64 = t.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
   while (b64.length % 4) b64 += '=';
+  // Base64: o tamanho decodificado e ~3/4 do texto — acima de
+  // ~22,4 milhoes de caracteres o buffer passaria de 16 MB,
+  // entao rejeita ANTES de materializar o Buffer (a regra
+  // antiga media so depois de decodificar).
+  if (b64.length > 22400000) return null;
   let buf;
   try { buf = Buffer.from(b64, 'base64'); } catch { return null; }
   if (!buf.length || buf.length > 16 * 1024 * 1024) return null; // A31: teto de entrada
@@ -2034,59 +2381,95 @@ function parsePobXml(xml) {
   const nivel = Number(bAttrs.level) || 0;
   const itensPorId = parseItensXml(xml);
 
-  // Equipamentos pelo conjunto de itens ativo (slots do ItemSet)
-  let itens = [];
+  // Equipamentos: TODOS os conjuntos de itens (ItemSet) sao
+  // preservados separados (B43, auditoria 2) — antes so o ativo
+  // era lido e o resto se perdia na importacao. As variantes
+  // usam o conjunto que o PoB marca como ativo; os demais ficam
+  // guardados na build (conjuntosItens), sem misturar.
   const mItems = xml.match(/<Items\s+([^>]*?)>/);
   const itemAtivo = mItems ? (attrsDe(mItems[1]).activeItemSet || '1') : '1';
-  const conjuntos = [];
+  const conjuntosItens = [];
   const reSet = /<ItemSet\s+([^>]*?)>([\s\S]*?)<\/ItemSet>/g;
   let mSet;
-  while ((mSet = reSet.exec(xml))) conjuntos.push({ attrs: attrsDe(mSet[1]), corpo: mSet[2] });
-  const escolhido = conjuntos.find((c) => String(c.attrs.id) === String(itemAtivo)) || conjuntos[0];
-  if (escolhido) {
+  while ((mSet = reSet.exec(xml))) {
+    const attrsSet = attrsDe(mSet[1]);
+    const itensDoSet = [];
     const reSlot = /<Slot\s+([^>]*?)\/>/g;
     let mSlot;
-    while ((mSlot = reSlot.exec(escolhido.corpo))) {
+    while ((mSlot = reSlot.exec(mSet[2]))) {
       const a = attrsDe(mSlot[1]);
       const id = String(a.itemId || '0');
       if (id === '0') continue;
       const item = itensPorId.get(id);
-      if (item && item.nome) itens.push({ nome: item.nome, base: item.base, slot: a.name || '' });
+      if (item && item.nome) itensDoSet.push({ nome: item.nome, base: item.base, slot: a.name || '' });
     }
+    conjuntosItens.push({ id: String(attrsSet.id || ''), titulo: attrsSet.title || ('Conjunto ' + (conjuntosItens.length + 1)), itens: itensDoSet });
   }
+  const setItensAtivo = conjuntosItens.find((c) => c.id === String(itemAtivo)) || conjuntosItens[0] || null;
+  const itens = setItensAtivo ? setItensAtivo.itens : [];
 
   // Habilidades e suportes: cada <Skill> agrupa gemas; suporte e a
   // gema cujo gemId/skillId marca Support (formato do proprio PoB).
-  const habilidades = [];
-  const gemasFlat = [];
-  const vistosGema = new Set();
-  const reSkill = /<Skill(?:\s+([^>]*?))?>([\s\S]*?)<\/Skill>/g;
-  let mSkill;
-  while ((mSkill = reSkill.exec(xml))) {
-    const sAttrs = mSkill[1] ? attrsDe(mSkill[1]) : {};
-    const slotSkill = sAttrs.slot || '';
-    const corpo = mSkill[2] || '';
-    const gemas = [];
-    const reGem = /<Gem\s+([^>]*?)\/>/g;
-    let mGem;
-    while ((mGem = reGem.exec(corpo))) {
-      const a = attrsDe(mGem[1]);
-      const nome = (a.nameSpec || '').trim();
-      if (!nome) continue;
-      const suporte = /SupportGem/.test(a.gemId || '') || /^Support/.test(a.skillId || '');
-      gemas.push({ nome, suporte, nivel: Number(a.level) || 0, qualidade: Number(a.quality) || 0 });
+  // B43 (auditoria 2): a leitura e POR CONJUNTO de habilidades
+  // (SkillSet), com escopo na secao <Skills> — a regra antiga
+  // varria o XML inteiro e fundia TODOS os conjuntos num so,
+  // misturando fases. As variantes usam o conjunto ativo do PoB;
+  // os demais ficam guardados na build (conjuntosHabilidades).
+  function lerSkillsDoTrecho(trecho) {
+    const habs = [];
+    const flat = [];
+    const vistos = new Set();
+    const reSkill = /<Skill(?:\s+([^>]*?))?>([\s\S]*?)<\/Skill>/g;
+    let mSkill;
+    while ((mSkill = reSkill.exec(trecho))) {
+      const sAttrs = mSkill[1] ? attrsDe(mSkill[1]) : {};
+      const slotSkill = sAttrs.slot || '';
+      const corpo = mSkill[2] || '';
+      const gemas = [];
+      const reGem = /<Gem\s+([^>]*?)\/>/g;
+      let mGem;
+      while ((mGem = reGem.exec(corpo))) {
+        const a = attrsDe(mGem[1]);
+        const nome = (a.nameSpec || '').trim();
+        if (!nome) continue;
+        const suporte = /SupportGem/.test(a.gemId || '') || /^Support/.test(a.skillId || '');
+        gemas.push({ nome, suporte, nivel: Number(a.level) || 0, qualidade: Number(a.quality) || 0 });
+      }
+      if (!gemas.length) continue;
+      const ativas = gemas.filter((g) => !g.suporte);
+      const suportes = gemas.filter((g) => g.suporte).map((g) => ({ nome: g.nome, nivel: g.nivel }));
+      if (ativas.length) {
+        habs.push({ nome: ativas[0].nome, nivel: ativas[0].nivel, qualidade: ativas[0].qualidade, slot: slotSkill, suportes });
+        for (let i = 1; i < ativas.length; i++) habs.push({ nome: ativas[i].nome, nivel: ativas[i].nivel, qualidade: ativas[i].qualidade, slot: slotSkill, suportes: [] });
+      } else if (suportes.length) {
+        habs.push({ nome: suportes[0].nome, nivel: suportes[0].nivel, qualidade: 0, slot: slotSkill, suportes: suportes.slice(1) });
+      }
+      for (const g of gemas) if (!vistos.has(g.nome)) { vistos.add(g.nome); flat.push(g.nome); }
     }
-    if (!gemas.length) continue;
-    const ativas = gemas.filter((g) => !g.suporte);
-    const suportes = gemas.filter((g) => g.suporte).map((g) => ({ nome: g.nome, nivel: g.nivel }));
-    if (ativas.length) {
-      habilidades.push({ nome: ativas[0].nome, nivel: ativas[0].nivel, qualidade: ativas[0].qualidade, slot: slotSkill, suportes });
-      for (let i = 1; i < ativas.length; i++) habilidades.push({ nome: ativas[i].nome, nivel: ativas[i].nivel, qualidade: ativas[i].qualidade, slot: slotSkill, suportes: [] });
-    } else if (suportes.length) {
-      habilidades.push({ nome: suportes[0].nome, nivel: suportes[0].nivel, qualidade: 0, slot: slotSkill, suportes: suportes.slice(1) });
-    }
-    for (const g of gemas) if (!vistosGema.has(g.nome)) { vistosGema.add(g.nome); gemasFlat.push(g.nome); }
+    return { habilidades: habs, gemas: flat };
   }
+  const conjuntosHabilidades = [];
+  {
+    const mSkills = xml.match(/<Skills\s+([^>]*?)>([\s\S]*?)<\/Skills>/);
+    const habAtivo = mSkills ? (attrsDe(mSkills[1]).activeSkillSet || '') : '';
+    const secaoSkills = mSkills ? mSkills[2] : '';
+    const reSetSkill = /<SkillSet\s+([^>]*?)>([\s\S]*?)<\/SkillSet>/g;
+    let mSetSkill;
+    let achouSet = false;
+    while ((mSetSkill = reSetSkill.exec(secaoSkills))) {
+      achouSet = true;
+      const aSet = attrsDe(mSetSkill[1]);
+      const lido = lerSkillsDoTrecho(mSetSkill[2]);
+      conjuntosHabilidades.push({ id: String(aSet.id || ''), titulo: aSet.title || ('Conjunto ' + (conjuntosHabilidades.length + 1)), habilidades: lido.habilidades, gemas: lido.gemas });
+    }
+    if (!achouSet && secaoSkills) {
+      const lido = lerSkillsDoTrecho(secaoSkills);
+      if (lido.habilidades.length) conjuntosHabilidades.push({ id: '1', titulo: 'Conjunto 1', habilidades: lido.habilidades, gemas: lido.gemas });
+    }
+    var setHabAtivo = conjuntosHabilidades.find((c) => c.id && c.id === String(habAtivo)) || conjuntosHabilidades[0] || null;
+  }
+  const habilidades = setHabAtivo ? setHabAtivo.habilidades : [];
+  const gemasFlat = setHabAtivo ? setHabAtivo.gemas : [];
 
   // Variantes: cada <Spec> da arvore, com os nos e as joias dos
   // encaixes (Socket itemId -> nome do item).
@@ -2111,18 +2494,23 @@ function parsePobXml(xml) {
       gemas: gemasFlat,
       habilidades,
       joias,
+      // B43: de quais conjuntos (ativos no PoB) vieram os itens
+      // e as habilidades desta variante — rotulo para a tela nao
+      // misturar fases nem creditar conjunto alheio.
+      conjuntoItens: setItensAtivo ? setItensAtivo.titulo : '',
+      conjuntoHabilidades: setHabAtivo ? setHabAtivo.titulo : '',
       passivas: nos.length ? nos.length + ' nós marcados na árvore' : '',
       nos
     });
   }
   if (!variantes.length && (habilidades.length || itens.length)) {
-    variantes.push({ nome: 'Build', itens, gemas: gemasFlat, habilidades, joias: [], passivas: '', nos: [] });
+    variantes.push({ nome: 'Build', itens, gemas: gemasFlat, habilidades, joias: [], passivas: '', nos: [], conjuntoItens: setItensAtivo ? setItensAtivo.titulo : '', conjuntoHabilidades: setHabAtivo ? setHabAtivo.titulo : '' });
   }
   if (!variantes.length) return null;
   const ativa = variantes.length === 1 ? variantes[0] : null;
   const nome = (ativa && ativa.nome && ativa.nome !== 'Árvore 1') ? ativa.nome
     : [classe, ascend].filter(Boolean).join(' ') || 'Build do Path of Building';
-  return { nome, classe: [classe, ascend].filter(Boolean).join(' · '), nivel, variantes };
+  return { nome, classe: [classe, ascend].filter(Boolean).join(' · '), nivel, variantes, conjuntosItens, conjuntosHabilidades };
 }
 
 // Nome legivel a partir do id interno da gema do arquivo .build
@@ -2154,6 +2542,9 @@ function mapaIdsArvore() {
 // passives (ids de texto), skills (ids com support_skills) e
 // inventory_slots (unique_name / anotacoes).
 function parseBuildFile(texto) {
+  // B31: teto ANTES do JSON.parse (arquivo .build real tem
+  // poucos KB; 4 MB e folga enorme).
+  if (typeof texto !== 'string' || texto.length > 4 * 1024 * 1024) return null;
   let j;
   try { j = JSON.parse(texto); } catch { return null; }
   if (!j || typeof j !== 'object') return null;
@@ -2246,6 +2637,11 @@ function detectarFonte(texto) {
 const MSG_FONTES = 'Não reconheci o que foi colado. Aceito: código do Path of Building, o XML da build, o conteúdo de um arquivo .build, links diretos do pobb.in, do Maxroll (maxroll.gg/poe2/pob/…), do poe.ninja (poe.ninja/poe2/pob/…), do poe2db (poe2db.tw/pob/…) e do pob.codes (pob.codes/b/…), e links de guia do Mobalytics, Maxroll e poe.ninja (esses mostram o passo a passo para copiar o código).';
 
 ipcMain.handle('build:importar', async (_e, entrada) => {
+  // B31: teto da entrada ANTES de detectar/decodificar qualquer
+  // coisa (codigo PoB real fica bem abaixo de 1 MB de texto).
+  if (typeof entrada === 'string' && entrada.length > 8 * 1024 * 1024) {
+    return { ok: false, erro: 'Esse conteúdo é grande demais para importar (limite de 8 MB de texto). Confira se copiou só o código da build.' };
+  }
   const det = detectarFonte(entrada);
   try {
     if (det.tipo === 'vazio') return { ok: false, erro: 'Cole o código da build ou um link primeiro.' };
@@ -2274,10 +2670,14 @@ ipcMain.handle('build:importar', async (_e, entrada) => {
     }
     const build = {
       id: Date.now(), nome: dados.nome || 'Build sem título', classe: dados.classe || '',
-      url: urlFonte, fonte: fonteRotulo, importadoEm: Date.now(), variantes: dados.variantes || []
+      url: urlFonte, origem: urlFonte, fonte: fonteRotulo, importadoEm: Date.now(), variantes: dados.variantes || [],
+      // B43: os conjuntos NAO ativos tambem ficam guardados,
+      // separados — nada se perde nem se mistura.
+      conjuntosItens: dados.conjuntosItens || [], conjuntosHabilidades: dados.conjuntosHabilidades || []
     };
+    const foto = fotoDados();
     config.builds = [build, ...(config.builds || [])].slice(0, 20);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS };
     difundirConfig();
     registrarPreco('build importada (' + fonteRotulo + '): "' + build.nome + '" (' + build.variantes.length + ' variantes)');
     return { ok: true, builds: config.builds };
@@ -2291,17 +2691,19 @@ ipcMain.handle('build:adicionar-texto', (_e, dados) => {
   const nome = String((dados && dados.nome) || '').trim();
   const texto = String((dados && dados.texto) || '').trim();
   if (!nome || !texto) return { ok: false, erro: 'Dê um nome à build e cole o texto dela.' };
-  const build = { id: Date.now(), nome, classe: '', url: '', importadoEm: Date.now(), variantes: [], texto };
+  const build = { id: Date.now(), nome, classe: '', url: '', origem: '', fonte: 'Texto colado', importadoEm: Date.now(), variantes: [], texto };
+  const foto = fotoDados();
   config.builds = [build, ...(config.builds || [])].slice(0, 20);
-  salvarConfig();
+  if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS };
   difundirConfig();
   return { ok: true, builds: config.builds };
 });
 
 ipcMain.handle('build:remover', (_e, indice) => {
   if (Number.isInteger(indice) && indice >= 0 && indice < (config.builds || []).length) {
+    const foto = fotoDados();
     config.builds.splice(indice, 1);
-    salvarConfig();
+    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
     difundirConfig();
   }
   return config.builds;
@@ -2388,10 +2790,27 @@ function categoriaDoBloco(b) {
   if (classes.some((c) => /Flask|Charm/.test(c))) return 'frascos';
   return 'outros';
 }
+// B36 (auditoria 2): a ordem dos backups NAO pode ser textual —
+// no mesmo instante, '.filter' ordena depois de '-1.filter' e
+// '-10' antes de '-2', e o 'restaurar o mais recente' escolhia
+// um backup antigo (penultimo ou pior). Extrai carimbo e
+// contador do nome e compara o contador NUMERICAMENTE (o
+// carimbo ISO de largura fixa ordena como texto mesmo).
+function chaveBackupFiltro(n) {
+  const m = /\.atlas-bak-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3})(?:-(\d+))?\.filter$/i.exec(n);
+  if (!m) return { stamp: '', n: -1 };
+  return { stamp: m[1], n: m[2] ? Number(m[2]) : 0 };
+}
 function listarBackupsFiltro(nome) {
   try {
     const base = nome.replace(/\.filter$/i, '');
-    return fs.readdirSync(pastaFiltros()).filter((n) => n.indexOf(base + '.atlas-bak-') === 0).sort().reverse();
+    return fs.readdirSync(pastaFiltros())
+      .filter((n) => n.indexOf(base + '.atlas-bak-') === 0)
+      .sort((a, b) => {
+        const ka = chaveBackupFiltro(a), kb = chaveBackupFiltro(b);
+        if (ka.stamp !== kb.stamp) return ka.stamp < kb.stamp ? 1 : -1;
+        return kb.n - ka.n;
+      });
   } catch { return []; }
 }
 function aplicarEdicaoFiltro(texto, categoria, edicao) {
@@ -2455,7 +2874,14 @@ function aplicarEdicaoEmBlocos(texto, predicado, edicao) {
     }
     if (edicao.somId) {
       const id = Math.min(16, Math.max(1, Number(edicao.somId) || 1));
-      const vol = Math.min(300, Math.max(0, Number(edicao.somVolume) || 300));
+      // B44 (auditoria 2): volume ZERO e silencio pedido, nao
+      // 'campo vazio' — Number(0) || 300 transformava silencio
+      // em volume maximo. So campo vazio/ausente/invalido cai no
+      // padrao 300; numero valido e inteiro limitado a 0..300.
+      const volBruto = edicao.somVolume;
+      const vol = (volBruto === '' || volBruto == null || Number.isNaN(Number(volBruto)))
+        ? 300
+        : Math.min(300, Math.max(0, Math.floor(Number(volBruto))));
       if (!substituir(/^PlayAlertSound\b/, 'PlayAlertSound ' + id + ' ' + vol) && !substituir(/^(CustomAlertSound|PlayCustomAlertSound)\b/, 'PlayAlertSound ' + id + ' ' + vol)) inserir.push('    PlayAlertSound ' + id + ' ' + vol);
     }
     if (edicao.somCustom) {
@@ -2672,9 +3098,26 @@ ipcMain.handle('filtros:restaurar-backup', (_e, dados) => {
   if (!listarBackupsFiltro(seguro).includes(backup)) return { ok: false, erro: 'Esse backup não pertence a este filtro.' };
   try {
     const conteudo = fs.readFileSync(path.join(pastaFiltros(), backup), 'utf8');
-    fs.writeFileSync(path.join(pastaFiltros(), seguro), conteudo, 'utf8');
-    registrarPreco('filtro ' + seguro + ': restaurado do backup ' + backup);
-    return { ok: true, backup };
+    // B37 (auditoria 2): antes de sobrescrever, o estado ATUAL
+    // vira backup tambem — desfazer uma alteracao nao pode
+    // destruir em silencio o que veio depois dela. A tela
+    // recebe backupAtual e registra a entrada correspondente.
+    let backupAtual = '';
+    try {
+      const atual = fs.readFileSync(path.join(pastaFiltros(), seguro), 'utf8');
+      backupAtual = backupFiltro(seguro, atual);
+    } catch { return { ok: false, erro: 'Não consegui salvar o estado atual antes de restaurar — nada foi alterado.' }; }
+    const caminho = path.join(pastaFiltros(), seguro);
+    const tmp = caminho + '.atlas-tmp-' + process.pid;
+    try {
+      fs.writeFileSync(tmp, conteudo, 'utf8');
+      fs.renameSync(tmp, caminho);
+    } catch {
+      try { fs.unlinkSync(tmp); } catch {}
+      return { ok: false, erro: 'Não consegui restaurar esse backup.' };
+    }
+    registrarPreco('filtro ' + seguro + ': restaurado do backup ' + backup + ' (estado anterior salvo em ' + backupAtual + ')');
+    return { ok: true, backup, backupAtual };
   } catch { return { ok: false, erro: 'Não consegui restaurar esse backup.' }; }
 });
 
@@ -2764,12 +3207,24 @@ ipcMain.handle('filtros:aplicar-lote', (_e, dados) => {
   const caminho = path.join(pastaFiltros(), seguro);
   let st = null;
   try { st = fs.statSync(caminho); } catch { return { ok: false, erro: 'Não consegui ler esse filtro.' }; }
+  // B48 (auditoria 2): a revisao (versao) e OBRIGATORIA — sem ela
+  // o lote nao prossegue. A checagem antiga comecava com
+  // 'versao &&', entao um lote sem revisao escrevia direto no
+  // destino sobre um conteudo que ninguem conferiu.
   const versao = dados && dados.versao;
-  if (versao && (Number(versao.mtimeMs) !== st.mtimeMs || Number(versao.tamanho) !== st.size)) {
-    return { ok: false, erro: 'O arquivo deste filtro mudou desde que a tela foi aberta. Reabra a seção de Filtros e tente de novo — nada foi alterado.' };
+  if (!versao || Number(versao.mtimeMs) !== st.mtimeMs || Number(versao.tamanho) !== st.size) {
+    return { ok: false, erro: 'O arquivo deste filtro mudou desde que a tela foi aberta (ou a tela não registrou a versão dele). Reabra a seção de Filtros e tente de novo — nada foi alterado.' };
   }
   let texto = '';
   try { texto = fs.readFileSync(caminho, 'utf8'); } catch { return { ok: false, erro: 'Não consegui ler esse filtro.' }; }
+  // B48: confere o conteudo lido contra a MESMA revisao (o
+  // arquivo pode ter mudado entre o stat e a leitura).
+  try {
+    const st2 = fs.statSync(caminho);
+    if (st2.mtimeMs !== st.mtimeMs || st2.size !== st.size) {
+      return { ok: false, erro: 'O arquivo deste filtro mudou durante a leitura. Tente de novo — nada foi alterado.' };
+    }
+  } catch { return { ok: false, erro: 'Não consegui reler esse filtro.' }; }
   let trabalho = texto;
   const detalhes = [];
   for (const ed of edicoes) {
@@ -2781,7 +3236,17 @@ ipcMain.handle('filtros:aplicar-lote', (_e, dados) => {
   }
   let backup = '';
   try { backup = backupFiltro(seguro, texto); } catch { return { ok: false, erro: 'Não consegui criar o backup — nada foi alterado.' }; }
-  try { fs.writeFileSync(caminho, trabalho, 'utf8'); } catch { return { ok: false, erro: 'Não consegui salvar o filtro (o backup ficou guardado).' }; }
+  // B48: substituicao ATOMICA — grava em temporario no MESMO
+  // diretorio e renomeia por cima. Escrever direto no destino
+  // truncava o filtro se algo falhasse no meio da gravacao.
+  const tmp = caminho + '.atlas-tmp-' + process.pid;
+  try {
+    fs.writeFileSync(tmp, trabalho, 'utf8');
+    fs.renameSync(tmp, caminho);
+  } catch {
+    try { fs.unlinkSync(tmp); } catch {}
+    return { ok: false, erro: 'Não consegui salvar o filtro (o backup ficou guardado).' };
+  }
   registrarPreco('filtro ' + seguro + ': lote com ' + detalhes.length + ' edicoes (' + detalhes.map((d) => d.categoria + ':' + d.blocos).join(', ') + '); backup ' + backup);
   return { ok: true, backup, detalhes };
 });
@@ -2876,6 +3341,7 @@ app.on('will-quit', () => {
   encerrarXInput();
   encerrarOuvinteControle();
   if (clientTxt.timer) { clearInterval(clientTxt.timer); clientTxt.timer = null; }
+  if (clientTxt.timerRetentativa) { clearInterval(clientTxt.timerRetentativa); clientTxt.timerRetentativa = null; }
   salvarConfig();
 });
 
