@@ -5,7 +5,7 @@ const { exec, spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
 
 const RAIZ = path.join(__dirname, '..');
-const VERSAO = '0.47.0';
+const VERSAO = '0.48.0';
 const ICONE = path.join(RAIZ, 'assets', 'icone.ico');
 
 const PADRAO = {
@@ -15,11 +15,12 @@ const PADRAO = {
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
   atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
-  apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
+  apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'WESLEY ADRIANO', cidade: 'Guarulhos' },
   equipamentos: [],
   builds: [],
   janela: null,
-  campanhaMarcados: {}
+  campanhaMarcados: {},
+  metaCaos: 75
 };
 
 function caminhoConfig() {
@@ -1862,8 +1863,65 @@ ipcMain.handle('sistema:info', async () => {
 // discreto — nunca quebra a tela.
 let cacheNoticias = null;
 function caminhoNoticias() { return path.join(app.getPath('userData'), 'atlas-noticias.json'); }
+// 0.48.0 (diretriz 27): o RSS oficial mistura noticias dos DOIS
+// jogos no mesmo feed, e a Inicio anuncia noticias do Path of
+// Exile 2. Regra (sobre titulo + texto do item): quem menciona
+// Path of Exile 2 fica (mesmo citando o 1 — post dos dois
+// jogos); quem so menciona o 1 sai; sinais fortes do 1 (a
+// expansao Covens of Umbra, versoes 3.xx do primeiro jogo, a
+// marca "Path of Exile: <expansao>") tambem saem; sinais do 2
+// (versao 0.x, acesso antecipado, nomes de liga/evento do 2)
+// ficam; sem sinal nenhum, fica — na duvida, nao esconder
+// noticia que pode ser do 2.
+function noticiaEhDoPoe2(titulo, descTexto) {
+  const t = String(titulo || '') + ' ' + String(descTexto || '');
+  if (/path of exile 2/i.test(t)) return true;
+  if (/path of exile 1/i.test(t)) return false;
+  if (/covens of umbra|covens de umbra/i.test(t)) return false;
+  if (/\b3\.\d{2}\b/.test(t)) return false;
+  if (/path of exile:\s/i.test(t)) return false;
+  if (/\b0\.\d+(\.\d+)?\b/.test(t) || /acesso antecipado/i.test(t) || /last of the druids/i.test(t) || /forbidden rites/i.test(t)) return true;
+  return true;
+}
+// 0.48.0 (diretriz 27): a imagem de cada noticia e a arte
+// oficial DO POST dela. O RSS nao traz imagem por item e o
+// og:image do topico do forum e a arte generica do site — mas
+// o corpo do post traz as artes oficiais da noticia
+// (web.poecdn.com/public/news/...): a primeira delas (de
+// preferencia fora da pasta do PoE 1) e a imagem do cartao.
+// Reaproveita o que o cache anterior ja resolveu (mesmo link)
+// e busca no maximo 12 topicos por atualizacao, em paralelo,
+// com teto de 6 s cada — falhar nunca quebra o feed: o item
+// fica sem imagem e a tela usa o rodizio de artes do jogo.
+async function completarImagensNoticias(itens) {
+  try {
+    const anteriores = {};
+    const juntar = (lista) => { for (const a of (lista || [])) if (a && a.link && a.imagem) anteriores[a.link] = a.imagem; };
+    if (cacheNoticias && Array.isArray(cacheNoticias.itens)) juntar(cacheNoticias.itens);
+    else { try { juntar(JSON.parse(fs.readFileSync(caminhoNoticias(), 'utf8')).itens); } catch {} }
+    for (const it of itens) if (!it.imagem && anteriores[it.link]) it.imagem = anteriores[it.link];
+    const faltam = itens.filter((it) => !it.imagem).slice(0, 12);
+    await Promise.all(faltam.map(async (it) => {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 6000);
+        let r;
+        try {
+          r = await fetch(it.link, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 AtlasDoExilado/' + VERSAO }, signal: ctl.signal });
+        } finally { clearTimeout(timer); }
+        if (!r.ok) return;
+        const html = await r.text();
+        const urls = [...html.matchAll(/https:\/\/web\.poecdn\.com\/public\/news\/[^"'\s]+/g)].map((m) => m[0]);
+        const escolhida = urls.find((u) => !/\/PoE1\//i.test(u)) || urls[0];
+        if (escolhida) it.imagem = escolhida;
+      } catch {}
+    }));
+  } catch {}
+  return itens;
+}
 function parseRss(xml) {
   const itens = [];
+  const todos = [];
   const blocos = String(xml).match(/<item>[\s\S]*?<\/item>/g) || [];
   const limpa = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").trim();
   for (const b of blocos.slice(0, 30)) {
@@ -1881,10 +1939,16 @@ function parseRss(xml) {
     let imagem = '';
     const mImg = b.match(/<media:content[^>]*url="([^"]+)"/i) || b.match(/<enclosure[^>]*url="([^"]+)"/i) || descBruta.match(/<img[^>]*src="([^"]+)"/i);
     if (mImg && /^https:\/\//i.test(mImg[1])) imagem = mImg[1];
-    const resumo = limpa(descBruta.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/Ler Mais\.?$/i, '').trim().slice(0, 320);
-    itens.push({ titulo, link, data, resumo, imagem });
+    const descTexto = limpa(descBruta.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
+    const resumo = descTexto.replace(/Ler Mais\.?$/i, '').trim().slice(0, 320);
+    const item = { titulo, link, data, resumo, imagem };
+    todos.push(item);
+    // 0.48.0 (diretriz 27): so noticias do Path of Exile 2.
+    if (noticiaEhDoPoe2(titulo, descTexto)) itens.push(item);
   }
-  return itens;
+  // Se um dia o filtro tirasse tudo (feed atipico), mostrar o
+  // feed inteiro e melhor que uma Inicio vazia.
+  return itens.length ? itens : todos;
 }
 ipcMain.handle('noticias:ler', async () => {
   try {
@@ -1892,7 +1956,7 @@ ipcMain.handle('noticias:ler', async () => {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 AtlasDoExilado/' + VERSAO }
     });
     if (!resp.ok) throw new Error('http ' + resp.status);
-    const itens = parseRss(await resp.text());
+    const itens = await completarImagensNoticias(parseRss(await resp.text()));
     if (!itens.length) throw new Error('rss vazio');
     cacheNoticias = { quando: Date.now(), itens };
     try { fs.writeFileSync(caminhoNoticias(), JSON.stringify(cacheNoticias), 'utf8'); } catch {}

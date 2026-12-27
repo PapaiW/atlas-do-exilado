@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('atlas', {
-  versao: '0.47.0',
+  versao: '0.48.0',
   obterConfig: () => ipcRenderer.invoke('config:obter'),
   lerLigas: () => ipcRenderer.invoke('ligas:ler'),
   estadoJogo: () => ipcRenderer.invoke('jogo:estado'),

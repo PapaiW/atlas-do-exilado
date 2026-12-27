@@ -114,7 +114,7 @@ let config = {
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
   atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
-  apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
+  apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'WESLEY ADRIANO', cidade: 'Guarulhos' },
   equipamentos: []
 };
 // 0.18.1: nenhuma imagem quebrada em tela nenhuma — se um icone falhar
@@ -357,6 +357,19 @@ function painelNoticias() {
     // quando ele traz uma; senao, a arte do Atlas como reserva
     // — nunca imagem quebrada), data, resumo curto e o link
     // para ler no site oficial. O primeiro cartao e o destaque.
+    // 0.48.0 (diretriz 27): quando a noticia nao tem imagem
+    // propria (o processo principal busca a imagem oficial do
+    // post no site do jogo), o cartao usa uma arte oficial do
+    // jogo em rodizio deterministico pelo link da noticia —
+    // cartoes vizinhos mostram artes diferentes, e a mesma
+    // noticia sempre cai na mesma arte.
+    const ARTES_RODIZIO = ['./assets/feed/arte-1.jpg', './assets/feed/arte-2.jpg', './assets/feed/arte-3.jpg', './assets/feed/arte-4.jpg', './assets/arte-menu.webp'];
+    const arteRodizio = (chave) => {
+      let h = 0;
+      const s = String(chave || '');
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return ARTES_RODIZIO[h % ARTES_RODIZIO.length];
+    };
     r.itens.forEach((it, idx) => {
       const cartao = document.createElement('article');
       cartao.className = 'feed-cartao' + (idx === 0 ? ' destaque' : '');
@@ -365,7 +378,7 @@ function painelNoticias() {
       const img = document.createElement('img');
       img.alt = '';
       img.loading = 'lazy';
-      img.src = it.imagem || './assets/arte-menu.webp';
+      img.src = it.imagem || arteRodizio(it.link || it.titulo);
       img.addEventListener('error', () => {
         // Se a imagem da noticia falhar, troca uma unica vez
         // pela arte do Atlas (e desfaz o display:none do
@@ -459,6 +472,7 @@ function paginaInicio() {
   painelNovidades.appendChild(hN);
   const ul = document.createElement('ul');
   for (const texto of [
+    '0.48.0 — Meu Equipamento: as resistências agora mostram primeiro o valor que vale no jogo (o teto de 75%), com o total completo como informação extra. A resistência dos patuás não entra mais na soma — no jogo ela só vale enquanto o efeito do patuá está ativo. O painel "O que corrigir primeiro" passou a usar a meta de resistência a caos da sua build, ajustável em Configurações. Início: o feed mostra só notícias do Path of Exile 2, cada cartão com a imagem oficial da própria notícia ou, quando ela não tem uma, uma arte oficial do jogo que varia de cartão para cartão. Apoiar: o nome do recebedor do Pix ficou mais curto.',
     '0.47.0 — Tela Início reorganizada: agora ela mostra só o essencial — seus atalhos, as novidades e, em destaque, o feed de notícias oficiais do Path of Exile 2, com cartões grandes, imagem, data e um resumo de cada notícia. As ferramentas de preço — Resumo da sessão, Alertas de preço, Conversor de moedas e Histórico de preços — mudaram de casa: ficam em Meu Equipamento, na aba interna "Sessão e preços". O painel de contagens da tela Início foi removido.',
     '0.46.0 — A aba Baú saiu do Atlas: o foco do aplicativo é o que você usa enquanto joga — preço rápido, DPS, seu equipamento, builds, filtros e guias. Os alertas de preço, o conversor de moedas e o histórico de preços continuam no Atlas. Os atalhos de captura e de leitura do Baú foram removidos; os demais atalhos seguem os mesmos.',
     '0.45.0 — Rodada de confiabilidade, com os seus dados mais protegidos. Salvamento: se uma gravação falhar, o Atlas avisa em vez de confirmar o que não salvou; a importação de configurações confere os dados antes de aplicar; e trocar de liga com o salvamento falhando volta para a liga anterior. Equipamento: os totais contam só as peças da liga atual e ativas de verdade — o arco voltou a somar com a aljava, joias soltas não entram na soma e efeito de runa só conta quando é runa encaixada. Builds: importar do Path of Building mantém os conjuntos de itens e de habilidades separados, a comparação compara a variante escolhida (sem somar variantes) e o progresso marcado na árvore não se mistura mais entre builds com o mesmo nome. Filtros: desfazer um ajuste em lote volta o arquivo inteiro ao estado anterior ao lote (com opção de refazer), restaurar backup escolhe sempre o mais recente e o volume zero de uma categoria é respeitado também na gravação. Desempenho: a seção voltou a abrir inteira, com os perfis Qualidade, Equilibrado e Desempenho funcionando mesmo sem identificar o seu hardware. Atalhos: o Atlas só diz que uma tecla nova já está valendo quando o Windows confirma; se a tecla for recusada, ele volta para a anterior e confere de novo. Preços: trocar de liga não mistura mais mercados diferentes no histórico nem no resumo da sessão.',
@@ -623,7 +637,16 @@ function totaisDaPeca(item) {
     if (!s || s.startsWith('{') || vistasRes.has(s)) continue;
     if (/resist/i.test(s)) { linhasRes.push(s); vistasRes.add(s); }
   }
-  for (const l of linhasRes) {
+  // 0.48.0: a resistencia de PATUA nao entra na soma. No jogo ela
+  // so vale enquanto o efeito do patua esta ativo — a ficha do
+  // personagem nao a conta como passiva. Reconciliado contra a
+  // ficha do jogo em 2026-12-27: tirando os patuas, os totais do
+  // Atlas batem com os valores sem limite da ficha (a diferenca
+  // restante naqueles prints era penalidade do mapa, nao da
+  // conta). Vale para a linha inerente e para qualquer
+  // modificador de resistencia do patua.
+  const ehPatua = slotDaPeca(item && item.classe) === 'patua';
+  for (const l of ehPatua ? [] : linhasRes) {
     const bate = (re, campo) => { const m = l.match(re); if (m) t[campo] += num(m[1]); };
     bate(new RegExp(R + '%\\s*(?:total\\s+)?de Resist[êe]ncia a Fogo', 'i'), 'fogo');
     bate(new RegExp(R + '%\\s*to Fire Resistance', 'i'), 'fogo');
@@ -711,6 +734,14 @@ function pecasAtivas(itens) {
     ativas.push(ocupados[slot]);
   }
   return ativas;
+}
+// Meta de resistencia a caos (0.48.0): a da build do jogador,
+// ajustavel nas Configuracoes (config.metaCaos). Sem valor
+// salvo, vale o teto do jogo (75). As elementais usam sempre
+// o teto 75 — a meta diferente e so do Caos.
+function metaCaosAtual() {
+  const m = Number(typeof config !== 'undefined' && config ? config.metaCaos : NaN);
+  return Number.isFinite(m) ? Math.max(0, Math.min(75, Math.round(m))) : 75;
 }
 function somarTotais(itens) {
   const tot = { vida: 0, mana: 0, espirito: 0, armadura: 0, evasao: 0, es: 0, fogo: 0, frio: 0, raio: 0, caos: 0 };
@@ -867,7 +898,14 @@ function montarPaperDoll(itens) {
   if (chips.childNodes.length) caixa.appendChild(chips);
   const res = document.createElement('div');
   res.className = 'resist-bloco';
-  const mkRes = (rotulo, valor, cor) => {
+  // 0.48.0: o numero principal e o valor que vale no jogo — o
+  // CAPADO, igual a ficha do personagem (75 quando passa do
+  // teto); o total bruto entra como informacao secundaria.
+  // Para o Caos, a referencia de "falta quanto" e a meta da
+  // build (metaCaosAtual), nao o teto.
+  const mkRes = (rotulo, valor, cor, meta) => {
+    const teto = 75;
+    const alvo = (typeof meta === 'number') ? meta : teto;
     const linha = document.createElement('div');
     linha.className = 'resist-linha';
     const nome = document.createElement('span');
@@ -877,23 +915,29 @@ function montarPaperDoll(itens) {
     barra.className = 'resist-barra';
     const fill = document.createElement('div');
     fill.className = 'resist-fill';
-    fill.style.width = Math.max(0, Math.min(100, (valor / 75) * 100)) + '%';
+    fill.style.width = Math.max(0, Math.min(100, (valor / teto) * 100)) + '%';
     fill.style.background = cor;
     barra.appendChild(fill);
     linha.appendChild(barra);
     const txt = document.createElement('span');
-    txt.textContent = valor + '% de 75%' + (valor > 75 ? ' (+' + (valor - 75) + ' acima do teto)' : (valor >= 75 ? ' — no teto' : ''));
+    const exibido = Math.min(valor, teto);
+    let frase;
+    if (valor > teto) frase = exibido + '% (' + valor + '% no total — acima do teto de ' + teto + '%)';
+    else if (valor < alvo) frase = exibido + '% — faltam ' + (alvo - valor) + (alvo < teto ? ' para a sua meta de ' + alvo + '%' : ' para o teto de ' + teto + '%');
+    else if (alvo < teto) frase = exibido + '% — sua meta de ' + alvo + '% atingida';
+    else frase = exibido + '% — no teto';
+    txt.textContent = frase;
     linha.appendChild(txt);
     res.appendChild(linha);
   };
   mkRes('Fogo', tot.fogo, '#e0653a');
   mkRes('Gelo', tot.frio, '#5ab0e0');
   mkRes('Raio', tot.raio, '#d8b93a');
-  mkRes('Caos', tot.caos, '#a86ee0');
+  mkRes('Caos', tot.caos, '#a86ee0', metaCaosAtual());
   caixa.appendChild(res);
   const nota = document.createElement('p');
   nota.className = 'texto-fraco';
-  nota.textContent = 'Totais somados só das peças ativas nos slots do boneco, na liga atual: peça reserva, peça de outra liga e mão secundária incompatível com a arma não entram na conta. Joias da lista também não somam — joia só vale encaixada na árvore de passivas, e o Atlas não sabe o encaixe das joias capturadas. O que não estiver escrito na peça não entra na conta.';
+  nota.textContent = 'Totais somados só das peças ativas nos slots do boneco, na liga atual: peça reserva, peça de outra liga e mão secundária incompatível com a arma não entram na conta. Joias da lista também não somam — joia só vale encaixada na árvore de passivas, e o Atlas não sabe o encaixe das joias capturadas. A resistência dos patuás também não soma: no jogo ela só vale enquanto o efeito do patuá está ativo. O que não estiver escrito na peça não entra na conta.';
   caixa.appendChild(nota);
   return caixa;
 }
@@ -937,11 +981,17 @@ function painelCorrigirPrimeiro(itens, tot) {
   h.textContent = 'O que corrigir primeiro';
   painel.appendChild(h);
   const sugestoes = [];
-  const res = [['Fogo', tot.fogo], ['Gelo', tot.frio], ['Raio', tot.raio], ['Caos', tot.caos]]
-    .filter(([, v]) => v < 75)
-    .sort((a, b) => a[1] - b[1]);
-  for (const [nome, v] of res.slice(0, 2)) {
-    sugestoes.push('Resistência a ' + nome + ' está em ' + v + '% — faltam ' + (75 - v) + ' pontos para o teto de 75%. É a maior brecha agora: procure a próxima peça com essa resistência, sem perder Vida nem as outras resistências.');
+  // 0.48.0: as elementais miram o teto do jogo (75); o Caos mira
+  // a meta da build (config.metaCaos, ajustavel nas
+  // Configuracoes) — nao faz sentido mandar buscar 75 de caos
+  // para uma build cuja meta e outra. A ordem e pela distancia
+  // proporcional a meta de cada uma.
+  const metaC = metaCaosAtual();
+  const res = [['Fogo', tot.fogo, 75], ['Gelo', tot.frio, 75], ['Raio', tot.raio, 75], ['Caos', tot.caos, metaC]]
+    .filter(([, v, m]) => v < m)
+    .sort((a, b) => (a[1] / a[2]) - (b[1] / b[2]));
+  for (const [nome, v, m] of res.slice(0, 2)) {
+    sugestoes.push('Resistência a ' + nome + ' está em ' + v + '% — faltam ' + (m - v) + ' pontos para ' + (m < 75 ? 'a sua meta de ' + m + '% (a meta da sua build para o Caos)' : 'o teto de 75%') + '. É a maior brecha agora: procure a próxima peça com essa resistência, sem perder Vida nem as outras resistências.');
   }
   const grupos = { anel: ['anel1', 'anel2'], frasco: ['frasco1', 'frasco2'], patua: ['patua1', 'patua2', 'patua3'] };
   const ocupados = new Set();
@@ -954,7 +1004,7 @@ function painelCorrigirPrimeiro(itens, tot) {
   const nomesSlot = { elmo: 'Elmo', peito: 'Peitoral', luvas: 'Luvas', botas: 'Botas', cinto: 'Cinto', amuleto: 'Amuleto' };
   const vazios = Object.keys(nomesSlot).filter((s) => !ocupados.has(s)).map((s) => nomesSlot[s]);
   if (vazios.length) sugestoes.push('Sem peça capturada em: ' + vazios.join(', ') + '. Capture essas peças com o atalho de equipamento para a conta ficar completa.');
-  if (!sugestoes.length) sugestoes.push('Suas resistências estão no teto e os slots principais estão ocupados. Próximo passo: subir a Vida total e o dano da arma.');
+  if (!sugestoes.length) sugestoes.push('Suas resistências estão em dia — elementais no teto de 75% e Caos na meta da sua build (' + metaC + '%) — e os slots principais estão ocupados. Próximo passo: subir a Vida total e o dano da arma.');
   const ul = document.createElement('ul');
   ul.className = 'lista-simples';
   for (const s of sugestoes.slice(0, 4)) {
@@ -6152,6 +6202,35 @@ function blocoTemas() {
     await salvarConfig();
     mostrarAviso('Na próxima abertura, o Atlas começa nessa tela.');
   }, 'A tela que o Atlas abre quando você inicia o app.'));
+  // 0.48.0: meta de resistencia a caos (a da build), usada pelo
+  // painel "O que corrigir primeiro" do Meu Equipamento. Faixa
+  // propria com passo 1 — a faixa padrao (criarControleFaixa)
+  // anda de 5 em 5 e nao pararia em valores como 43.
+  const linhaMetaCaos = document.createElement('div');
+  linhaMetaCaos.className = 'config-linha';
+  linhaMetaCaos.dataset.desc = 'A resistência a caos que a sua build quer alcançar. O Atlas compara o seu Caos com esta meta no painel "O que corrigir primeiro" (Meu Equipamento). Fogo, Gelo e Raio usam sempre o teto do jogo: 75%.';
+  const rotMetaCaos = document.createElement('span');
+  rotMetaCaos.textContent = 'Meta de resistência a caos';
+  const faixaMetaCaos = document.createElement('input');
+  faixaMetaCaos.type = 'range';
+  faixaMetaCaos.min = '0';
+  faixaMetaCaos.max = '75';
+  faixaMetaCaos.step = '1';
+  faixaMetaCaos.value = String(metaCaosAtual());
+  faixaMetaCaos.setAttribute('aria-label', 'Meta de resistência a caos');
+  const valorMetaCaos = document.createElement('span');
+  valorMetaCaos.className = 'valor';
+  valorMetaCaos.textContent = metaCaosAtual() + '%';
+  faixaMetaCaos.addEventListener('input', () => {
+    const v = Number(faixaMetaCaos.value);
+    valorMetaCaos.textContent = v + '%';
+    config.metaCaos = v;
+    salvarConfig();
+  });
+  linhaMetaCaos.appendChild(rotMetaCaos);
+  linhaMetaCaos.appendChild(faixaMetaCaos);
+  linhaMetaCaos.appendChild(valorMetaCaos);
+  painel.appendChild(linhaMetaCaos);
   const nota = document.createElement('p');
   nota.className = 'texto-fraco';
   nota.textContent = 'Suas escolhas ficam salvas e voltam quando você abrir o app de novo. A transparência também vale para os painéis flutuantes de preço e DPS.';
