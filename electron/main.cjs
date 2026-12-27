@@ -3,10 +3,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { exec, spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
-const { capturarLeituraBau } = require('./leitura-bau.cjs');
 
 const RAIZ = path.join(__dirname, '..');
-const VERSAO = '0.45.0';
+const VERSAO = '0.46.0';
 const ICONE = path.join(RAIZ, 'assets', 'icone.ico');
 
 const PADRAO = {
@@ -15,11 +14,10 @@ const PADRAO = {
   fonte: 100,
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
-  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W', bau: 'F8', bauLeitura: 'F7' },
+  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
   apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
   equipamentos: [],
   builds: [],
-  bau: [],
   janela: null,
   campanhaMarcados: {}
 };
@@ -36,7 +34,6 @@ function mesclar(dados) {
   saida.apoio = { ...base.apoio, ...(dados.apoio || {}) };
   saida.equipamentos = Array.isArray(dados.equipamentos) ? dados.equipamentos : [];
   saida.builds = Array.isArray(dados.builds) ? dados.builds : [];
-  saida.bau = Array.isArray(dados.bau) ? dados.bau : [];
   saida.janela = (dados.janela && Number.isFinite(dados.janela.width)) ? dados.janela : null;
   saida.campanhaMarcados = (dados.campanhaMarcados && typeof dados.campanhaMarcados === 'object') ? dados.campanhaMarcados : {};
   saida.modoJogo = ['automatico', 'controle', 'teclado', 'mouse'].includes(dados.modoJogo) ? dados.modoJogo : 'automatico';
@@ -83,6 +80,26 @@ function carregarConfig() {
 }
 
 let config = carregarConfig();
+
+// 0.46.0: expurgo unico dos campos da antiga aba Bau, removida
+// nesta versao. Configs anteriores guardavam bau, bauMesas,
+// bauLeituras, bauHistorico e os atalhos bau/bauLeitura; como o
+// mesclar preserva campos desconhecidos, sem este expurgo eles
+// ficariam orfaos no arquivo para sempre. Apaga uma vez e regrava;
+// nas proximas aberturas as chaves ja nao existem e nada acontece.
+(function expurgarCamposDoBau() {
+  if (estadoConfig !== 'ok') return;
+  let mexeu = false;
+  for (const campo of ['bau', 'bauMesas', 'bauLeituras', 'bauHistorico']) {
+    if (campo in config) { delete config[campo]; mexeu = true; }
+  }
+  if (config.atalhos) {
+    for (const acao of ['bau', 'bauLeitura']) {
+      if (acao in config.atalhos) { delete config.atalhos[acao]; mexeu = true; }
+    }
+  }
+  if (mexeu) { try { salvarConfigAgora(); } catch {} }
+})();
 let janelaPrincipal = null;
 let encerrandoApp = false; // A12: politica de saida unica
 const paineis = {};
@@ -135,13 +152,13 @@ function salvarConfig() {
 function salvarConfigEstrito() { salvarConfigAgora(); }
 
 // 0.42.0 (auditoria cruzada): as operacoes de dados (equipamentos,
-// bau, builds, limpeza, remarcacao, inicio com Windows) salvavam no
+// builds, limpeza, remarcacao, inicio com Windows) salvavam no
 // modo tolerante e devolviam sucesso mesmo quando a gravacao falhava
 // — a tela confirmava e o dado sumia no restart. Agora elas usam o
 // salvamento estrito com foto/restauracao dos campos de dados: se
 // gravar falhar, a alteracao e desfeita na memoria e o erro sobe
 // para a interface avisar em vez de confirmar.
-const CAMPOS_DADOS = ['equipamentos', 'bau', 'builds', 'campanhaMarcados', 'bauLeituras', 'iniciarComWindows'];
+const CAMPOS_DADOS = ['equipamentos', 'builds', 'campanhaMarcados', 'iniciarComWindows'];
 function fotoDados() {
   const f = {};
   for (const c of CAMPOS_DADOS) f[c] = config[c] === undefined ? undefined : JSON.parse(JSON.stringify(config[c]));
@@ -1031,84 +1048,6 @@ async function capturarEquipamento(origem) {
   }
 }
 
-// Captura do Bau por atalho global (0.43.0, pedido do Weslley):
-// NAO existia atalho para o Bau — o botao em tela nao consegue
-// capturar, porque clicar nele tira o foco do jogo e o Ctrl+C da
-// captura validada nao alcanca o jogo. Com o jogo em foco: mouse
-// sobre a pilha/item -> tecla -> o texto validado vai para a janela
-// principal, que ingere na tabela de moedas ou na lista de itens
-// (mesmo caminho do antigo botao). Guardas iguais aos dos paineis:
-// nao dispara com a janela principal do Atlas em foco e tem
-// anti-repeticao de 700ms.
-let capturaBauEmAndamento = false;
-let ultimoBauEm = 0;
-async function capturarBauAtalho() {
-  if (capturaTeclaAtiva) return;
-  registrarAtividadeTeclado();
-  if (janelaPrincipal && !janelaPrincipal.isDestroyed() && janelaPrincipal.isFocused()) return;
-  const agora = Date.now();
-  if (agora - ultimoBauEm < 700) return;
-  ultimoBauEm = agora;
-  if (capturaBauEmAndamento) return;
-  capturaBauEmAndamento = true;
-  try {
-    const texto = await capturarTextoValidado();
-    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
-      janelaPrincipal.webContents.send('bau:captura-atalho', { texto: texto || '' });
-    }
-    registrarPreco('bau | captura por atalho ' + (texto ? 'com item (' + texto.length + ' caracteres)' : 'sem item detectado'));
-  } catch (e) {
-    registrarPreco('bau | captura por atalho falhou: ' + String((e && e.message) || e));
-  } finally {
-    capturaBauEmAndamento = false;
-  }
-}
-
-// Leitura em massa do Bau (0.44.0, diretriz 16): a tecla fotografa
-// a tela do jogo e o leitor (electron/leitura-bau.cjs, metodo do
-// programa de referencia: deteccao da grade azul + modelos de
-// digitos) le as quantidades de todas as moedas. O resultado vai
-// para a janela principal, que abre a REVISAO na aba Bau — nada e
-// salvo sem a confirmacao dele. Mesmos guards da captura por
-// tecla: nao dispara com a janela principal em foco e tem
-// anti-repeticao de 700ms.
-let leituraBauEmAndamento = false;
-let ultimaLeituraBauEm = 0;
-async function acionarLeituraBau() {
-  if (capturaTeclaAtiva) return;
-  registrarAtividadeTeclado();
-  if (janelaPrincipal && !janelaPrincipal.isDestroyed() && janelaPrincipal.isFocused()) return;
-  const agora = Date.now();
-  if (agora - ultimaLeituraBauEm < 700) return;
-  ultimaLeituraBauEm = agora;
-  if (leituraBauEmAndamento) return;
-  leituraBauEmAndamento = true;
-  try {
-    const r = await capturarLeituraBau();
-    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
-      janelaPrincipal.webContents.send('bau:leitura-tela', r);
-      if (r && r.ok) {
-        // A leitura acabou: o fluxo agora e conferir e confirmar
-        // na tela do Atlas, entao a janela principal vem para a
-        // frente com a revisao aberta.
-        if (janelaPrincipal.isMinimized()) janelaPrincipal.restore();
-        janelaPrincipal.show();
-        janelaPrincipal.focus();
-      }
-    }
-    registrarPreco('bau | leitura em massa ' + (r && r.ok
-      ? 'ok (' + r.leitura.lidas + ' lidas, ' + r.leitura.incertas + ' incertas, ' + r.leitura.vazias + ' vazias, ' + r.leitura.pendentes + ' pendentes)'
-      : 'sem leitura: ' + ((r && r.erro) || 'erro desconhecido')));
-  } catch (e) {
-    registrarPreco('bau | leitura em massa falhou: ' + String((e && e.message) || e));
-    if (janelaPrincipal && !janelaPrincipal.isDestroyed()) {
-      janelaPrincipal.webContents.send('bau:leitura-tela', { ok: false, erro: 'A leitura da tela falhou: ' + String((e && e.message) || e) });
-    }
-  } finally {
-    leituraBauEmAndamento = false;
-  }
-}
-
 // L3 do controle: vale o mesmo que o Alt+W (abrir a sessao de
 // captura / capturar a peca sob o cursor). Duas fontes chamam a
 // mesma funcao, com o mesmo debounce de 900ms: as janelas que leem
@@ -1498,7 +1437,7 @@ function registrarAtalhos() {
     // B15 (auditoria 2): durante a captura NADA esta registrado
     // — o estado publicado diz isso, em vez de devolver o
     // resultado anterior como se ainda valesse.
-    ultimoRegistroAtalhos = { preco: false, dps: false, equipamento: false, bau: false, bauLeitura: false, rolagemCima: false, rolagemBaixo: false, captura: true };
+    ultimoRegistroAtalhos = { preco: false, dps: false, equipamento: false, rolagemCima: false, rolagemBaixo: false, captura: true };
     return ultimoRegistroAtalhos;
   }
   try { globalShortcut.unregisterAll(); } catch {}
@@ -1506,8 +1445,6 @@ function registrarAtalhos() {
     ['preco', () => alternarPainel('preco')],
     ['dps', () => alternarPainel('dps')],
     ['equipamento', () => { capturarEquipamento('teclado'); }],
-    ['bau', () => { capturarBauAtalho(); }],
-    ['bauLeitura', () => { acionarLeituraBau(); }]
   ];
   const resultado = {};
   for (const [acao, fn] of acoes) {
@@ -1634,10 +1571,10 @@ function aplicarDiferencasConfig(antes, depois) {
 }
 
 // O salvar generico recebe SO os campos alterados e nunca aceita
-// os reservados (A02): equipamentos, bau, builds e janela mudam
+// os reservados (A02): equipamentos, builds e janela mudam
 // apenas pelas proprias operacoes; o bloco apoio (chave Pix) e
 // fixo no app e nunca trafega por IPC (A03).
-const CAMPOS_FORA_DO_SALVAR = ['equipamentos', 'bau', 'builds', 'janela', 'apoio', 'modoEfetivo', 'xinputAtivo'];
+const CAMPOS_FORA_DO_SALVAR = ['equipamentos', 'builds', 'janela', 'apoio', 'modoEfetivo', 'xinputAtivo'];
 ipcMain.handle('config:salvar', (_e, parcial) => {
   if (!parcial || typeof parcial !== 'object' || Array.isArray(parcial)) return config;
   const antes = config;
@@ -1652,11 +1589,9 @@ ipcMain.handle('config:salvar', (_e, parcial) => {
 });
 
 // Limpeza de dados (botao das Configuracoes): operacao propria,
-// porque bau e um campo reservado do salvar generico.
+// porque as marcacoes da campanha sao campo de dados (A02).
 ipcMain.handle('dados:limpar', () => {
   const foto = fotoDados();
-  config.bau = [];
-  config.bauLeituras = [];
   config.campanhaMarcados = {};
   if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
   difundirConfig();
@@ -1665,23 +1600,23 @@ ipcMain.handle('dados:limpar', () => {
 
 // Remarcar a liga dos itens (botao "Mover para a liga atual" das
 // Configuracoes): operacao propria, pelo mesmo motivo do dados:limpar
-// — bau e equipamentos sao campos reservados do salvar generico
+// — equipamentos sao campo reservado do salvar generico
 // (A02), entao a remarcacao feita so no renderer nunca chegava ao
 // processo principal e se perdia no restart (regressao apontada na
 // reauditoria da 0.40.0; corrigida na 0.40.1).
 ipcMain.handle('dados:remarcar-liga', () => {
   const foto = fotoDados();
   let movidos = 0;
-  for (const lista of [config.bau || [], config.equipamentos || []]) {
+  for (const lista of [config.equipamentos || []]) {
     for (const item of lista) {
       if (item && item.liga && item.liga !== config.liga) { item.liga = config.liga; movidos++; }
     }
   }
   if (movidos) {
-    if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS, movidos: 0, bau: config.bau, equipamentos: config.equipamentos };
+    if (!salvarDadosEstrito(foto)) return { ok: false, erro: ERRO_SALVAR_DADOS, movidos: 0, equipamentos: config.equipamentos };
     difundirEquipamentos(); difundirConfig();
   }
-  return { ok: true, movidos, bau: config.bau, equipamentos: config.equipamentos };
+  return { ok: true, movidos, equipamentos: config.equipamentos };
 });
 
 ipcMain.handle('config:migrar', (_e, dados) => {
@@ -1874,31 +1809,10 @@ ipcMain.handle('equipamento:substituir', (_e, dados) => {
   return { ok: true, equipamentos: config.equipamentos };
 });
 
-/* ================= Baú e sistema (0.9.0) ================= */
-// Bau: lista de itens capturados para precificar em lote (vender ou
-// desencantar), reaproveitando a captura e o motor de preco.
+/* ================= Sistema (0.9.0) ================= */
 // Sistema: so o que da para medir de verdade (PC e o proprio Atlas).
 // O FPS do jogo NAO e acessivel por fora — a tela de Desempenho
 // explica isso em vez de fingir um numero.
-ipcMain.handle('bau:adicionar', (_e, item) => {
-  if (item && item.nome) {
-    const foto = fotoDados();
-    config.bau = [{ ...item, quando: Date.now(), liga: item.liga || config.liga }, ...(config.bau || [])].slice(0, 200);
-    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
-    difundirConfig();
-  }
-  return config.bau;
-});
-
-ipcMain.handle('bau:remover', (_e, indice) => {
-  if (Number.isInteger(indice) && indice >= 0 && indice < (config.bau || []).length) {
-    const foto = fotoDados();
-    config.bau.splice(indice, 1);
-    if (!salvarDadosEstrito(foto)) throw new Error(ERRO_SALVAR_DADOS);
-    difundirConfig();
-  }
-  return config.bau;
-});
 
 // Hardware de verdade (0.21.0): placa de video e monitor via CIM do
 // Windows (PowerShell, o caminho padrao do sistema), com cache — a
@@ -2056,7 +1970,7 @@ ipcMain.handle('config:exportar', async () => {
 // Retorna a mensagem do primeiro problema, nomeando o campo.
 function erroValidacaoImportacao(dados) {
   const ehObjeto = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  for (const campo of ['equipamentos', 'bau']) {
+  for (const campo of ['equipamentos']) {
     if (dados[campo] !== undefined) {
       if (!Array.isArray(dados[campo])) return 'O campo "' + campo + '" deveria ser uma lista.';
       if (dados[campo].some((e) => !ehObjeto(e))) return 'O campo "' + campo + '" tem entradas inválidas (item vazio ou fora do formato).';
@@ -2066,11 +1980,6 @@ function erroValidacaoImportacao(dados) {
     if (!Array.isArray(dados.builds)) return 'O campo "builds" deveria ser uma lista.';
     if (dados.builds.some((b) => !ehObjeto(b) || typeof b.nome !== 'string')) return 'O campo "builds" tem uma build inválida (sem nome ou fora do formato).';
   }
-  if (dados.bauLeituras !== undefined) {
-    if (!Array.isArray(dados.bauLeituras)) return 'O campo "bauLeituras" deveria ser uma lista.';
-    if (dados.bauLeituras.some((l) => !ehObjeto(l))) return 'O campo "bauLeituras" tem entradas inválidas.';
-  }
-  if (dados.bauMesas !== undefined && !ehObjeto(dados.bauMesas)) return 'O campo "bauMesas" deveria ser um objeto de tabelas por liga.';
   if (dados.campanhaMarcados !== undefined && !ehObjeto(dados.campanhaMarcados)) return 'O campo "campanhaMarcados" deveria ser um objeto.';
   if (dados.atalhos !== undefined) {
     if (!ehObjeto(dados.atalhos)) return 'O campo "atalhos" deveria ser um objeto.';
@@ -2123,32 +2032,6 @@ ipcMain.handle('config:importar', async () => {
    (grindinggear/poe2-skilltree-export, data.json): nós com posição,
    nome e efeitos, já resumidos. Leitura com cache em memória. */
 let cacheArvore = null;
-let cacheCatalogoMoedas = null;
-ipcMain.handle('moedas:catalogo', () => {
-  if (cacheCatalogoMoedas) return cacheCatalogoMoedas;
-  try {
-    cacheCatalogoMoedas = JSON.parse(fs.readFileSync(path.join(RAIZ, 'assets', 'moedas-catalogo.json'), 'utf8'));
-  } catch { cacheCatalogoMoedas = []; }
-  return cacheCatalogoMoedas;
-});
-
-ipcMain.handle('bau:exportar-csv', async (_e, linhas) => {
-  try {
-    const r = await dialog.showSaveDialog(janelaPrincipal, {
-      title: 'Exportar histórico do baú',
-      defaultPath: 'atlas-bau-historico.csv',
-      filters: [{ name: 'CSV', extensions: ['csv'] }]
-    });
-    if (r.canceled || !r.filePath) return { ok: false, cancelado: true };
-    const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const csv = ['Moeda;Quantidade;Data/Hora;Personagem;Liga']
-      .concat((linhas || []).map((l) => [l.moeda, l.quantidade, l.dataHora, l.personagem, l.liga].map(esc).join(';')))
-      .join('\r\n');
-    fs.writeFileSync(r.filePath, '\ufeff' + csv, 'utf8');
-    return { ok: true, caminho: r.filePath };
-  } catch { return { ok: false }; }
-});
-
 ipcMain.handle('craft:ler', () => {
   try {
     return JSON.parse(fs.readFileSync(path.join(RAIZ, 'assets', 'craft.json'), 'utf8'));

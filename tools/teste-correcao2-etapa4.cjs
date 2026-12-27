@@ -2,7 +2,7 @@
 // Atlas do Exilado — correcao da Auditoria 2, ETAPA 4
 // B06: textoPareceItem sobre o main.cjs REAL (harness vm) —
 // texto de item PT/EN passa; texto de outro aplicativo nao.
-// B19/B45 (painel) e B63 (main.mjs): a logica vive no DOM das
+// B19/B45 (painel) e B63 (historico): a logica vive no DOM das
 // janelas; aqui ficam guardas de regressao que conferem os
 // pontos de invalidacao/separacao no codigo (a validacao
 // funcional delas e o teste de fumaca da Etapa 10 + o uso real).
@@ -48,7 +48,6 @@ function carregar(raiz) {
   function fakeRequire(id) {
     if (id === 'electron') return electronStub;
     if (id === 'node:child_process') return cpStub;
-    if (id === './leitura-bau.cjs') return { capturarLeituraBau: async () => ({ erro: 'stub de teste' }) };
     if (id.startsWith('node:')) return require(id);
     return require(pathReal.join(pathReal.dirname(MAIN), id));
   }
@@ -80,9 +79,9 @@ function carregar(raiz) {
   ok(conta(painel, /geracaoPreco\+\+/g) >= 4, 'B19/B45 painel invalida a geracao em >= 4 pontos (criacao, captura vazia, status, fechar, troca de liga)');
   ok(/c\.liga !== config\.liga/.test(painel), 'B45 painel compara a liga ao receber config nova');
   ok(/sem liga registrada/.test(principal), 'B45/B63 renderizador rotula registros sem liga');
-  ok(/parcelas\.delete\(i\)/.test(principal), 'B63 falha de cotacao retira a parcela da soma');
-  ok(/consultaDoCartao/.test(principal), 'B63 so a resposta mais recente do cartao vale');
-  ok(/pc\.liga/.test(principal), 'B63 parcela guarda a liga da consulta');
+  // 0.46.0: as tres guardas do B63 conferiam o codigo dos cartoes
+  // de itens da aba Bau (parcelas da soma, consultaDoCartao, pc.liga)
+  // — a aba foi removida nesta versao e as guardas sairam com ela.
   const main = fsReal.readFileSync(MAIN, 'utf8');
   ok(/GetForegroundWindow/.test(main), 'B06 processo principal confere a janela em foco antes/depois');
 

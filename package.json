@@ -1,6 +1,6 @@
 {
   "name": "atlas-do-exilado",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "description": "Atlas do Exilado - companheiro para Path of Exile 2",
   "main": "electron/main.cjs",
   "type": "module",

@@ -59,7 +59,6 @@ function carregar(raiz) {
   function fakeRequire(id) {
     if (id === 'electron') return electronStub;
     if (id === 'node:child_process') return cpStub;
-    if (id === './leitura-bau.cjs') return { capturarLeituraBau: async () => ({ erro: 'stub de teste' }) };
     if (id.startsWith('node:')) return require(id);
     return require(pathReal.join(pathReal.dirname(MAIN), id));
   }

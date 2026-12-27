@@ -8,7 +8,6 @@ import { gerarMatrizQr } from './qrcode.mjs';
 const SECOES = [
   { id: 'inicio', nome: 'Início' },
   { id: 'equipamento', nome: 'Meu Equipamento' },
-  { id: 'bau', nome: 'Baú' },
   { id: 'builds', nome: 'Builds' },
   { id: 'guias', nome: 'Guias' },
   { id: 'filtros', nome: 'Filtros' },
@@ -27,8 +26,6 @@ const ACOES = [
   { id: 'preco', nome: 'Preço rápido' },
   { id: 'dps', nome: 'DPS da arma' },
   { id: 'equipamento', nome: 'Meu Equipamento' },
-  { id: 'bau', nome: 'Captura do Baú' },
-  { id: 'bauLeitura', nome: 'Leitura em massa do Baú' }
 ];
 
 // ===== Listas oficiais do jogo (0.43.0) =====
@@ -116,7 +113,7 @@ let config = {
   fonte: 100,
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
-  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W', bau: 'F8', bauLeitura: 'F7' },
+  atalhos: { preco: 'Alt+E', dps: 'Alt+Q', equipamento: 'Alt+W' },
   apoio: { pixChave: 'b5bace04-0b89-4458-ad9e-80ad38e14cd3', nome: 'wesley adriano silva sena', cidade: 'Guarulhos' },
   equipamentos: []
 };
@@ -182,7 +179,7 @@ function diferencaConfig() {
   const diff = {};
   const base = configRemota || {};
   for (const k of Object.keys(config)) {
-    if (['equipamentos', 'bau', 'builds', 'janela', 'apoio', 'modoEfetivo', 'xinputAtivo'].includes(k)) continue;
+    if (['equipamentos', 'builds', 'janela', 'apoio', 'modoEfetivo', 'xinputAtivo'].includes(k)) continue;
     if (JSON.stringify(config[k]) !== JSON.stringify(base[k])) diff[k] = config[k];
   }
   return diff;
@@ -423,18 +420,16 @@ function paginaInicio() {
   painelNovidades.appendChild(hN);
   const ul = document.createElement('ul');
   for (const texto of [
-    '0.45.0 — Rodada de confiabilidade, com os seus dados mais protegidos. Baú: a leitura em massa das moedas ficou mais criteriosa — número sem certeza não entra como certo (vai para a revisão), slot vazio só é marcado vazio com prova, e quatro moedas que podiam aparecer trocadas na leitura voltaram ao lugar certo; o que você digita na revisão não é apagado por uma leitura nova, cada revisão pertence à liga em que foi feita e quantidade inválida não vira mais zero. Salvamento: se uma gravação falhar, o Atlas avisa em vez de confirmar o que não salvou; a importação de configurações confere os dados antes de aplicar; e trocar de liga com o salvamento falhando volta para a liga anterior. Equipamento: os totais contam só as peças da liga atual e ativas de verdade — o arco voltou a somar com a aljava, joias soltas não entram na soma e efeito de runa só conta quando é runa encaixada. Builds: importar do Path of Building mantém os conjuntos de itens e de habilidades separados, a comparação compara a variante escolhida (sem somar variantes) e o progresso marcado na árvore não se mistura mais entre builds com o mesmo nome. Filtros: desfazer um ajuste em lote volta o arquivo inteiro ao estado anterior ao lote (com opção de refazer), restaurar backup escolhe sempre o mais recente e o volume zero de uma categoria é respeitado também na gravação. Desempenho: a seção voltou a abrir inteira, com os perfis Qualidade, Equilibrado e Desempenho funcionando mesmo sem identificar o seu hardware. Atalhos: o Atlas só diz que uma tecla nova já está valendo quando o Windows confirma; se a tecla for recusada, ele volta para a anterior e confere de novo. Preços: trocar de liga não mistura mais mercados diferentes no histórico nem no resumo da sessão, e, quando a consulta de um item do Baú falha, o valor antigo sai da soma.',
-    '0.44.1 — Baú: as leituras em massa agora se somam. Com a revisão de uma leitura aberta, apertar a tecla de leitura de novo (em outra aba do baú, por exemplo) acrescenta os novos números à mesma revisão, sem apagar o que a leitura anterior já tinha colocado nem o que você digitou — confirmar grava o acumulado, e o que nenhuma leitura cobriu mantém o valor que já estava na tabela. Se a tecla for apertada fora da aba de moedas, o Atlas avisa que não encontrou a aba, em vez de inventar números. Os ícones das moedas Maior e Perfeita voltaram: como no jogo, elas usam a mesma arte da moeda base, com o nível em algarismo romano no cantinho do ícone (II para Maior, III para Perfeita). E o tamanho dos ícones das moedas agora acompanha a tela de quem usa o Atlas: em telas maiores eles crescem na proporção; em telas menores, ficam proporcionais — sem quebrar o layout.',
-    '0.44.0 — O Baú ganhou a leitura em massa das moedas: com a aba de moedas aberta no jogo, uma tecla fotografa a tela e lê as quantidades de todas as moedas de uma vez. A leitura abre para revisão antes de valer: as quantidades podem ser corrigidas, o que ficou incerto aparece marcado para conferir e o que não deu para ler fica como pendência para digitar manualmente — nada entra na tabela sem confirmação. A tecla padrão é F7 e pode ser trocada em Configurações → Atalhos; a captura pilha por pilha e a edição manual de quantidades continuam disponíveis.',
-    '0.43.1 — A tecla padrão da captura do Baú mudou de Alt+B para F8: o Alt+B abria a busca dentro do jogo e a leitura do baú não acontecia. Quem já trocou essa tecla em Configurações → Atalhos continua com a sua.',
-    '0.43.0 — Construtor iniciante de Builds sem digitação: classe, ascendência e arma agora são listas oficiais do jogo (a ascendência acompanha a classe escolhida), cada build sugerida mostra a fonte e abre nela ou dentro do Atlas, e, quando nenhuma build salva combina, há atalhos para procurar builds no Mobalytics, no Maxroll e no poe.ninja. O Baú ganhou atalho próprio de captura (padrão Alt+B, trocável em Configurações → Atalhos) para capturar pilhas e itens com o jogo na frente. Na árvore de passivas, selecionar uma build acende o caminho dela sem linhas atravessando o mapa, e a barra de pontos preenche o caminho em ordem. No Guia da Campanha: novo filtro "Só opcionais" e o botão "Já concluí a campanha", que marca todas as recompensas como coletadas; o aviso de campanha agora só aparece dentro de área de campanha com recompensa pendente, e não mais ao abrir o aplicativo. Em Configurações, "Seu personagem" usa as mesmas listas oficiais e pode ser preenchido a partir de uma build salva; a densidade da tela agora se chama Espaçosa ou Enxuta; as opções das Configurações ficaram mais juntinhas; e os favoritos saíram da tela Início.',
-    '0.42.0 — Correções de salvamento e de contas: se uma gravação no disco falhar, o Atlas avisa na tela e desfaz a alteração em vez de confirmar algo que se perderia ao reabrir. No Baú, consultar o preço do mesmo item várias vezes não soma o valor repetido nos totais — vale uma vez por item. Na consulta de preço de itens com runas encaixadas, os efeitos das runas não entram mais na comparação: a busca compara os modificadores da própria peça. O volume do som de uma categoria de filtro agora pode ser zerado de verdade, e o aviso de campanha passa a encontrar o jogo mesmo quando ele é aberto depois do Atlas.',
+    '0.46.0 — A aba Baú saiu do Atlas: o foco do aplicativo é o que você usa enquanto joga — preço rápido, DPS, seu equipamento, builds, filtros e guias. Os alertas de preço, o conversor de moedas e o histórico de preços continuam no Atlas e agora ficam na tela Início. Os atalhos de captura e de leitura do Baú foram removidos; os demais atalhos seguem os mesmos.',
+    '0.45.0 — Rodada de confiabilidade, com os seus dados mais protegidos. Salvamento: se uma gravação falhar, o Atlas avisa em vez de confirmar o que não salvou; a importação de configurações confere os dados antes de aplicar; e trocar de liga com o salvamento falhando volta para a liga anterior. Equipamento: os totais contam só as peças da liga atual e ativas de verdade — o arco voltou a somar com a aljava, joias soltas não entram na soma e efeito de runa só conta quando é runa encaixada. Builds: importar do Path of Building mantém os conjuntos de itens e de habilidades separados, a comparação compara a variante escolhida (sem somar variantes) e o progresso marcado na árvore não se mistura mais entre builds com o mesmo nome. Filtros: desfazer um ajuste em lote volta o arquivo inteiro ao estado anterior ao lote (com opção de refazer), restaurar backup escolhe sempre o mais recente e o volume zero de uma categoria é respeitado também na gravação. Desempenho: a seção voltou a abrir inteira, com os perfis Qualidade, Equilibrado e Desempenho funcionando mesmo sem identificar o seu hardware. Atalhos: o Atlas só diz que uma tecla nova já está valendo quando o Windows confirma; se a tecla for recusada, ele volta para a anterior e confere de novo. Preços: trocar de liga não mistura mais mercados diferentes no histórico nem no resumo da sessão.',
+    '0.43.0 — Construtor iniciante de Builds sem digitação: classe, ascendência e arma agora são listas oficiais do jogo (a ascendência acompanha a classe escolhida), cada build sugerida mostra a fonte e abre nela ou dentro do Atlas, e, quando nenhuma build salva combina, há atalhos para procurar builds no Mobalytics, no Maxroll e no poe.ninja. Na árvore de passivas, selecionar uma build acende o caminho dela sem linhas atravessando o mapa, e a barra de pontos preenche o caminho em ordem. No Guia da Campanha: novo filtro "Só opcionais" e o botão "Já concluí a campanha", que marca todas as recompensas como coletadas; o aviso de campanha agora só aparece dentro de área de campanha com recompensa pendente, e não mais ao abrir o aplicativo. Em Configurações, "Seu personagem" usa as mesmas listas oficiais e pode ser preenchido a partir de uma build salva; a densidade da tela agora se chama Espaçosa ou Enxuta; as opções das Configurações ficaram mais juntinhas; e os favoritos saíram da tela Início.',
+    '0.42.0 — Correções de salvamento e de contas: se uma gravação no disco falhar, o Atlas avisa na tela e desfaz a alteração em vez de confirmar algo que se perderia ao reabrir. Na consulta de preço de itens com runas encaixadas, os efeitos das runas não entram mais na comparação: a busca compara os modificadores da própria peça. O volume do som de uma categoria de filtro agora pode ser zerado de verdade, e o aviso de campanha passa a encontrar o jogo mesmo quando ele é aberto depois do Atlas.',
     '0.41.0 — Melhorias visuais: no tema Claro, os menus de escolha das Configurações (Tema, Como você joga, Densidade da tela) voltaram a ser legíveis, e as abas e botões ganharam contorno visível em todos os temas, sem precisar clicar para enxergar. A cor de destaque agora acompanha o tema escolhido. Nas Dicas de Farm, o selo "Bom começo para seu objetivo" não transborda mais do cartão. No Guia da Campanha, abrir um ato fecha o anterior automaticamente — um ato aberto por vez.',
     '0.40.1 — Correções: o botão "Mover para a liga atual" (Configurações → Seus dados) agora remarca os itens para a liga atual e a remarcação fica salva ao fechar e reabrir o Atlas. A aba Builds passa a abrir exibindo apenas a seção Árvore; a seção Habilidades e Equipamentos aparece ao selecionar a aba correspondente.',
     '0.40.0 — Ao trocar de aba, a tela volta sempre ao topo — antes, a posição de rolagem da aba anterior podia ser mantida. Arquivos de build excessivamente grandes passaram a ser recusados na importação com um aviso, em vez de travar o aplicativo.',
     '0.39.0 — Ao fechar a janela principal, o Atlas é encerrado por completo; ao abri-lo novamente, a janela é restaurada ou recriada. Atalhos novos só entram em vigor depois que o Windows confirma o registro da tecla: se ela já estiver em uso por outro programa, o Atlas avisa e mantém a tecla anterior, e a mesma tecla não pode ser atribuída a duas ações. A rolagem das janelinhas de preço e DPS não é mais duplicada quando o painel está em foco.',
     '0.38.0 — Meu Equipamento: os totais de resistências e atributos somam apenas as peças equipadas nos slots do personagem (e as joias); peças capturadas fora dos slots não entram mais na conta. Penalidades das peças — valores negativos, como −10% de resistência — passaram a ser subtraídas corretamente dos totais.',
-    '0.37.0 — Preços sempre na liga certa: cada consulta fica vinculada à liga selecionada no momento do pedido, e trocar de liga não mistura mais resultados entre ligas; o histórico de preços também compara apenas itens da mesma liga. Itens raros sem base identificada não recebem mais estimativa a partir de itens sem relação; quando a estimativa considera apenas a categoria do item, o painel indica isso de forma explícita. O botão "Abrir no trade" foi corrigido. No Baú, a troca de liga atualiza a lista na hora, e o conversor de moedas mantém o par correto durante a consulta.',
+    '0.37.0 — Preços sempre na liga certa: cada consulta fica vinculada à liga selecionada no momento do pedido, e trocar de liga não mistura mais resultados entre ligas; o histórico de preços também compara apenas itens da mesma liga. Itens raros sem base identificada não recebem mais estimativa a partir de itens sem relação; quando a estimativa considera apenas a categoria do item, o painel indica isso de forma explícita. O botão "Abrir no trade" foi corrigido.',
     '0.36.0 — Captura de itens mais segura: antes de precificar ou salvar uma peça, o Atlas confirma que o item foi copiado depois do acionamento do atalho — se nenhum item estiver sob o cursor, nada é capturado a partir de uma cópia anterior. A área de transferência não é mais apagada nem restaurada pelo Atlas durante a captura. A substituição de uma peça por outra no mesmo slot passou a ser feita em uma única operação, sem risco de perder a peça antiga se algo falhar no meio do caminho.',
     '0.35.0 — Filtros: ao aplicar ajustes em várias categorias de uma vez, um único backup guarda o filtro exatamente como estava antes da aplicação, e os backups não se sobrescrevem mais. Se o arquivo do filtro for alterado no meio da aplicação, nada é aplicado e o aviso explica o motivo.',
     '0.34.0 — Proteção dos dados: se o arquivo de configurações estiver danificado, ele é preservado — com uma cópia guardada — em vez de apagado, e nenhuma configuração é perdida. Salvar uma preferência não desfaz mais capturas feitas ao mesmo tempo. A importação de configurações aplica todas as opções na hora, incluindo os atalhos. A chave Pix do Apoiar é fixa do aplicativo: não acompanha exportações nem pode ser alterada por importações.',
@@ -450,20 +445,19 @@ function paginaInicio() {
     '0.27.3 — Ajustes finos: a grade de Habilidades ficou em 5 colunas como no desenho de referência, e o paper-doll do Meu Equipamento agora aparece mesmo antes da primeira peça capturada, com os slots vazios no desenho do inventário.',
     '0.27.2 — Builds refeita no desenho do jogo: em Habilidades e Equipamentos, os equipamentos da build agora aparecem num paper-doll idêntico ao inventário do jogo — slots nas mesmas posições e proporções, só com a arte original de cada item (sem nome nem lista de modificadores dentro do slot), fundo dourado translúcido, seletor de ARMAS I/II acima e a fileira de frascos e patuás embaixo. As Joias da Árvore viraram slots só com a arte, e as Habilidades mostram a gema principal com nível, qualidade e onde ela está encaixada, com os suportes listados embaixo. O paper-doll do Meu Equipamento ganhou o mesmo desenho medido do inventário (arma e peitoral grandes, anéis pequenos, fileira de frascos centrada). Builds importadas de novo pelo código do Path of Building trazem nível e qualidade das gemas; as já salvas mostram o que já tinham.',
     '0.27.1 — Correções: a lista de ligas agora é a completa e atual do jogo (Conquerors of Wraeclast, HC Conquerors of Wraeclast, Standard e Hardcore), lida do catálogo oficial do trade e renovada sozinha — vale no tour de primeiro uso e na barra do topo. E ao definir uma tecla (no tour ou em Configurações → Atalhos), os atalhos globais ficam suspensos enquanto você escolhe: nenhum painel abre por cima da configuração, e os atalhos voltam já com a tecla nova quando você grava.',
-    '0.27.0 — Menu novo: as seções viraram 7 abas no topo da janela, no estilo da tela de Opções do jogo (Início, Meu Equipamento, Baú, Builds, Guias, Filtros, Configurações) — o conteúdo usa a largura inteira da tela. Dicas de Farm, Craft, Guia da Campanha e Desempenho viraram abas dentro de Guias, e a Visão Geral foi absorvida pela Início (Resumo do seu Atlas). Dá para trocar de aba com o mouse, com Alt+1 a Alt+7, com as setas quando o menu está focado e com LB/RB do controle.',
-    '0.26.0 — Pacotes novos: primeiro uso guiado em 3 passos (liga, tecla de preço, teste) na primeira abertura, rever quando quiser em Configurações → Sobre; busca universal com Ctrl+K (seções, mecânicas, recompensas, builds e categorias de filtro); favoritos fixados na Início; resumo da sessão na Início (quantos itens você precificou e a soma por moeda); alertas de preço no Baú (avisa quando a mediana cruza o valor que você marcar); conversor de moedas com o preço do trade; histórico de preços no Baú; perfil do seu personagem nas Configurações (o montador de builds e o ajuste de filtro já abrem pensando nele); sons suaves do app com opção de desligar; e o botão Sugerir melhoria e a versão no Sobre.',
+    '0.27.0 — Menu novo: as seções viraram 7 abas no topo da janela, no estilo da tela de Opções do jogo (Início, Meu Equipamento, Builds, Guias, Filtros, Configurações) — o conteúdo usa a largura inteira da tela. Dicas de Farm, Craft, Guia da Campanha e Desempenho viraram abas dentro de Guias, e a Visão Geral foi absorvida pela Início (Resumo do seu Atlas). Dá para trocar de aba com o mouse, com Alt+1 a Alt+7, com as setas quando o menu está focado e com LB/RB do controle.',
+    '0.26.0 — Pacotes novos: primeiro uso guiado em 3 passos (liga, tecla de preço, teste) na primeira abertura, rever quando quiser em Configurações → Sobre; busca universal com Ctrl+K (seções, mecânicas, recompensas, builds e categorias de filtro); favoritos fixados na Início; resumo da sessão na Início (quantos itens você precificou e a soma por moeda); alertas de preço (avisa quando a mediana cruza o valor que você marcar); conversor de moedas com o preço do trade; histórico de preços; perfil do seu personagem nas Configurações (o montador de builds e o ajuste de filtro já abrem pensando nele); sons suaves do app com opção de desligar; e o botão Sugerir melhoria e a versão no Sobre.',
     '0.25.0 — Filtros 2.0 no desenho do FilterBlade: hub com Personalizar, Rigor, Temas e globais, Simular e Exportar. Prévia de etiqueta no estilo do jogo em tudo; categorias agrupadas com ícone, contador de alterações e botão Redefinir; controle de fundo e de ícone do minimapa por categoria; rigor em um slider de 7 níveis com travas por categoria; ajuste automático para a build; temas globais (estilos que se repetem) e modificações globais (transparência, som posicional, minimapa em tudo); simulador que diz qual regra um item pega; exportar em 3 passos com teste de filtro verificado; importar filtro de arquivo ou de link; revisar e desfazer as alterações da sessão; e aviso quando sai patch novo e o filtro fica desatualizado.',
     '0.24.0 — Janelinha de preço no comportamento do programa de referência: abre já com o preço visível, rola com Shift+Page Up/Down (e com Page Up/Down e setas quando você clica nela), dá para travar um anúncio para comparar, tem o botão Abrir no trade (abre a mesma busca no site oficial) e mostra quanto o item estava na última vez que você precificou. Sons suaves ao achar o preço e ao dar erro. No simulador de Craft entraram as essências (com o modificador garantido para escolher) e os presságios (exaltação maior, entalhe, sinistral e dextral).',
     '0.23.0 — Dicas de Farm no modelo completo: o selo "Bom começo para seu objetivo" muda com o objetivo escolhido, cada mecânica ganhou ficha fixa (onde fica, chefão, primeiro passo, como repetir e o que confirmar no jogo), a seção "Árvore do Atlas: por onde começar" e o botão Fontes e referências. O Guia da Campanha ganhou o alerta proativo: recompensa permanente esquecida aparece no canto da tela (clicável, abre o guia) e uma vez por dia na notificação do Windows — dá para testar e desligar nas Configurações. Meu Equipamento agora mostra as runas de cada peça, marca o slot ocupado pela arma de duas mãos e diz "o que corrigir primeiro" pelas suas resistências e slots vazios.',
-    '0.22.0 — Baú virou contabilidade de moedas: catálogo fixo e completo (com Orbe Real e as variantes Maior e Perfeito, nomes oficiais do jogo), tabela quantidade atual × leitura anterior × variação, leituras salvas por liga com o total de itens contados, desfazer leitura e histórico manual de movimentações com exportar CSV. A tela Início ganhou o Lucro do baú — total e lucro de hoje, da semana e do mês em Exaltado, Caos e Divino, na própria moeda, com cartão de lucro para copiar — e o feed de notícias oficiais do jogo, com contagem regressiva quando uma manchete anuncia a data da liga nova. A precificação de itens com veredito continua no Baú, como função separada.',
+    '0.22.0 — A tela Início ganhou o feed de notícias oficiais do jogo, com contagem regressiva quando uma manchete anuncia a data da liga nova.',
     '0.21.0 — Desempenho completo: o Atlas detecta sua placa de vídeo, seu monitor e a taxa de atualização dele, e as dicas se adaptam ao seu hardware (FSR para AMD, DLSS para NVIDIA). Checklist de desempenho com progresso salvo e perfis Qualidade/Equilibrado/Desempenho. Configurações ganharam: cor de destaque, densidade da tela, tela inicial do app, tamanho das janelinhas, abrir com o Windows, exportar/importar configurações num arquivo só e mover dados entre ligas. E o texto corrido do app agora usa a Fontin, a fonte do jogo, como você tinha pedido.',
-    '0.20.0 — Baú completo: tabela de moedas com leituras — capture as pilhas, registre a leitura e veja quanto cada moeda variou desde a leitura anterior (dá para desfazer a última leitura). Busca e ordenação na lista de itens, filtro por liga e ícones nas linhas.',
     '0.19.1 — Guia da Campanha compacto: cada ato virou um bloco recolhível com o progresso (quantos de quantos você já pegou) no título; com busca ou filtro ativos, os atos abrem sozinhos. As marcações continuam salvas.',
     '0.19.0 — Meu Equipamento virou paper-doll: as peças capturadas entram nos slots do personagem, no formato do inventário do jogo (arma, elmo, peitoral, anéis, luvas, cinto, botas, frascos e patuás), com os ícones originais. Embaixo, os totais somados do texto das suas peças (Vida, Mana, Espírito, Armadura, Evasão e Escudo de Energia) e as barras de resistência a Fogo, Gelo, Raio e Caos, mostrando quanto falta para o teto de 75% e quanto passou dele. A lista de peças com a comparação no trade continua logo abaixo.',
     '0.18.1 — Importação de builds refeita pelo caminho que funciona: código do Path of Building e links diretos (pobb.in, Maxroll, poe.ninja, poe2db, pob.codes) importam de verdade, com variantes da árvore, itens por slot, habilidades com os suportes e joias; link de guia (Mobalytics e outros) mostra o passo a passo para copiar o código do guia, em vez de travar e dar erro; arquivo .build colado também importa. Ícones das bases do Craft corrigidos um a um contra a wiki do jogo (359 endereços trocados) e, se algum ícone falhar, ele some em vez de mostrar imagem quebrada. Árvore de passivas refeita: ícones e molduras oficiais em qualquer zoom, caixa de tamanho contido com botões de zoom, centralizar na build, árvore inteira e tela cheia sob demanda; com uma build escolhida, o caminho acende, o resto fica discreto, a barra de pontos mostra a árvore preenchendo e o bloco "Seu próximo passo" marca o próximo ponto notável. Builds ganhou abas internas (Árvore | Habilidades e Equipamentos) e as caixas das telas foram proporcionadas.',
     '0.18.0 — Craft igual ao jogo: agora você ARRASTA a moeda até o item para aplicar (ou clica na moeda e depois no item). Builds com os ícones de verdade de cada item e gema — e o mapa de ícones foi conferido nome por nome contra a wiki do jogo, para nunca mostrar o ícone de outro item. Dicas de Farm completas: cada mecânica com o ícone dela, como farmar, o passo a passo e os prêmios que valem, no próprio cartão.',
     '0.17.0 — Craft só com o simulador (o guia virou aba própria: "Como funciona"); bases numa GRADE de ícones grandes com o nome embaixo; ícones grandes em todas as telas; bases internas [DNT] escondidas; menu padrão do programa (File/Edit/View) removido; telas com mais respiro.',
-    '0.16.0 — Ícones do jogo em tudo: bases do simulador de Craft (lista com ícone e nome), moedas, e mapa de ícones para Equipamento, Baú e Dicas. Telas mais limpas e compactas: detalhes recolhidos em "ver mais", textos curtos, menos blocos na cara.',
+    '0.16.0 — Ícones do jogo em tudo: bases do simulador de Craft (lista com ícone e nome), moedas, e mapa de ícones para Equipamento e Dicas. Telas mais limpas e compactas: detalhes recolhidos em "ver mais", textos curtos, menos blocos na cara.',
     '0.15.0 — Craft virou simulador de verdade: escolha uma base real do jogo, aplique Transmutação, Aumento, Alquimia, Real, Exaltado, Caos, Anulação e Vaal (com os ícones oficiais das moedas), desfaça e veja as tabelas de prefixos/sufixos com tier e chance estimada. A árvore de passivas ganhou os ícones e molduras oficiais dos nós (aproxime para ver).',
     '0.14.0 — Builds completa: árvore de passivas oficial do jogo para explorar (arrastar, zoom, busca e clique mostra o efeito), destaque da alocação quando a build importada trouxer os nós, construtor iniciante que sugere entre as suas builds salvas e comparação de builds lado a lado.',
     '0.13.0 — Dicas de Farm com objetivos que reordenam as recomendações na hora, e Guia da Campanha interativo: você marca o que já pegou em cada ato e fica salvo. (O menu continua como estava; o enxugamento dos menus ficou para o fim da fila, a pedido.)',
@@ -472,7 +466,7 @@ function paginaInicio() {
     '0.11.1 — Ícone com fundo transparente.',
     '0.11.0 — Ícone oficial novo e tema PoE 2 mais fiel à interface do jogo.',
     '0.10.0 — Apoiar no app — Pix direto, QR e copiar chave.',
-    '0.9.0 — Visão Geral, Baú (vender ou desencantar, com preço do lote) e Desempenho honesto — todas as seções do Atlas no ar.',
+    '0.9.0 — Visão Geral e Desempenho honesto — todas as seções do Atlas no ar.',
     '0.8.0 — Dicas de Farm, Craft e Guia de Campanha: conteúdo próprio do Atlas, ato a ato, com os desvios de recompensa primeiro.',
     '0.7.0 — Filtros de loot: edite seu filtro por tipo de item (mostrar/esconder, cores, tamanho e som), com backup automático.',
     '0.6.0 — Builds: importe sua build do Mobalytics pelo link e ela fica salva no Atlas.',
@@ -496,7 +490,9 @@ function paginaInicio() {
   conteudoEl.appendChild(grade);
   conteudoEl.appendChild(painelResumoAtlas());
   conteudoEl.appendChild(painelResumoSessao());
-  conteudoEl.appendChild(painelLucro());
+  conteudoEl.appendChild(painelAlertasPreco());
+  conteudoEl.appendChild(painelConversor());
+  conteudoEl.appendChild(painelHistoricoPrecos());
   conteudoEl.appendChild(painelNoticias());
 }
 
@@ -5418,979 +5414,16 @@ function paginaVisaoGeral() {
   grade.appendChild(mkCartao('Seus atalhos', ACOES.map((a) => a.nome + ': ' + nomeTecla(a.id))));
   grade.appendChild(mkCartao('Guardado aqui', [
     'Peças em Meu Equipamento: ' + (config.equipamentos || []).length,
-    'Builds salvas: ' + (config.builds || []).length,
-    'Itens no Baú para precificar: ' + (config.bau || []).length
+    'Builds salvas: ' + (config.builds || []).length
   ]));
   grade.appendChild(mkCartao('Próximos passos', [
     'Preço rápido e DPS funcionam no jogo pelos atalhos.',
     'Capture suas peças em Meu Equipamento e compare com o mercado.',
-    'Precifique o lote do Baú para vender o que vale e desencantar o resto.'
+    'Use o preço rápido nos itens que caírem para vender o que vale e desencantar o resto.'
   ]));
   painel.appendChild(grade);
   conteudoEl.appendChild(painel);
 }
-
-// ===== Baú: contabilidade de moedas (0.22.0) =====
-// Modelo do mapa de comportamento: o Bau e CONTABILIDADE de moedas.
-// Catalogo fixo e completo (nomes oficiais EN/PT do catalogo do
-// trade, incluindo Orbe Real e as variantes Maior/Perfeito), tabela
-// quantidade atual x leitura anterior x variacao, leituras salvas por
-// liga com total contado, desfazer leitura, historico manual de
-// movimentacoes (personagem/liga) com exportar CSV. A leitura entra
-// pela captura das pilhas (caminho provado do Atlas) ou digitando as
-// quantidades na tabela. Desde a 0.44.0 a leitura principal e a
-// em massa por foto da tela (tecla configuravel, revisao antes de
-// salvar — ver painelRevisaoLeituraBau). A precificacao de itens
-// com veredito vender/desencantar continua abaixo, como funcao
-// separada.
-function pilhaDoItem(item) {
-  const m = String((item && item.texto) || '').match(/(?:Tamanho da Pilha|Stack Size):\s*(\d+)/);
-  return m ? Number(m[1]) : 1;
-}
-function ehMoeda(item) {
-  const r = normIcone((item && item.raridade) || '');
-  const c = normIcone((item && item.classe) || '');
-  return r === 'moeda' || r === 'currency' || c.includes('moeda') || c.includes('currency');
-}
-let catalogoMoedas = null;
-async function carregarCatalogoMoedas() {
-  // B61 (auditoria 2): falha ou lista vazia NAO ficam em cache —
-  // cachear o vazio fazia a tela inteira operar sem catalogo e
-  // permitia ate confirmar uma revisao vazia. So lista nao-vazia
-  // e guardada; sem catalogo, quem precisa dele recusa com aviso.
-  if (catalogoMoedas && catalogoMoedas.length) return catalogoMoedas;
-  let lido = null;
-  try { lido = await window.atlas.lerCatalogoMoedas(); } catch {}
-  if (Array.isArray(lido) && lido.length) catalogoMoedas = lido;
-  return catalogoMoedas || [];
-}
-function nomeMoedaCatalogo(en) {
-  const c = (catalogoMoedas || []).find((m) => m.en === en);
-  return c ? c.pt : en;
-}
-function mesaDaLiga() {
-  if (!config.bauMesas || typeof config.bauMesas !== 'object') config.bauMesas = {};
-  if (!config.bauMesas[config.liga]) config.bauMesas[config.liga] = {};
-  return config.bauMesas[config.liga];
-}
-function leiturasDaLiga() {
-  return (config.bauLeituras || [])
-    .filter((l) => !l.liga || l.liga === config.liga)
-    .slice()
-    .sort((a, b) => a.quando - b.quando);
-}
-let bauBusca = '';
-let bauOrdem = 'quantidade';
-let bauTodasLigas = false;
-let bauPainelAberto = '';
-let bauEditando = false;
-// B60 (auditoria 2): a revisao da leitura em massa e um
-// RASCUNHO POR LIGA — ler na liga A, trocar para a liga B e
-// confirmar nunca grava os numeros de A na mesa de B. A revisao
-// que aparece e sempre a da liga atual, e confirmar aplica na
-// mesa da mesma liga em que a leitura foi feita.
-let bauRascunhos = {}; // { [liga]: revisao da leitura em massa }
-function revisaoAtual() { return bauRascunhos[config.liga] || null; }
-function definirRevisao(v) {
-  if (v) bauRascunhos[config.liga] = v;
-  else delete bauRascunhos[config.liga];
-}
-
-// Ingestao de uma captura do Bau (0.43.0): o MESMO caminho que o
-// antigo botao em tela usava — moeda vai para a mesa da liga atual,
-// item vai para a lista de itens do Bau. Quem chama e o atalho
-// global do Bau (processo principal -> 'bau:captura-atalho'), com o
-// jogo em foco. Retorna { ok, msg } para o som e o aviso.
-async function ingerirCapturaBau(texto) {
-  const item = analisarItem(texto);
-  if (!item || !item.nome) return { ok: false, msg: 'Nenhum item detectado — passe o mouse sobre a pilha ou o item no jogo e aperte a tecla do Baú de novo.' };
-  try { config.bau = await window.atlas.adicionarBau({ nome: item.nome, base: item.base, raridade: item.raridade, classe: item.classe, texto: item.texto }); }
-  catch { return { ok: false, msg: 'Não consegui salvar o item do Baú agora — ele não foi guardado.' }; }
-  if (ehMoeda(item)) {
-    // B62 (auditoria 2): a chave da mesa sai do CATALOGO (nome PT
-    // ou EN da moeda capturada), com o dicionario como reserva.
-    // Sem correspondencia, NADA e gravado: usar o nome cru criava
-    // chaves orfas em portugues que a tabela nunca mostra (29 das
-    // 36 moedas do catalogo nao resolviam pelo dicionario).
-    const cat = (catalogoMoedas && catalogoMoedas.length) ? catalogoMoedas : await carregarCatalogoMoedas();
-    let en = null;
-    if (cat.length) {
-      const alvo = normTxt(item.nome);
-      const achada = cat.find((m) => normTxt(m.pt) === alvo || normTxt(m.en) === alvo);
-      if (achada) en = achada.en;
-    }
-    if (!en) en = traduzirNome(item.nome);
-    if (!en) return { ok: false, msg: 'Moeda fora do catálogo do Atlas: ' + item.nome + ' — ela não entrou na tabela (para não criar uma linha que a tabela não mostra).' };
-    mesaDaLiga()[en] = pilhaDoItem(item);
-    const salvou = await salvarConfig();
-    if (!salvou) return { ok: false, msg: 'Não consegui salvar a moeda na tabela agora — ela não foi guardada.' };
-    return { ok: true, msg: 'Moeda na tabela: ' + item.nome + ' × ' + pilhaDoItem(item) };
-  }
-  return { ok: true, msg: 'Item capturado: ' + item.nome };
-}
-
-function painelComoLerBau() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h2');
-  h.textContent = 'Como ler o baú';
-  painel.appendChild(h);
-  const passos = [
-    '1. Abra o baú no jogo, na aba de moedas, e deixe o jogo na frente.',
-    '2. Aperte ' + nomeTecla('bauLeitura') + ' (a tecla da leitura em massa do Baú, trocável em Configurações → Atalhos): o Atlas fotografa a tela e lê as quantidades de todas as moedas de uma vez. A foto é descartada na hora — só os números são usados, e nada é salvo ainda.',
-    '3. Confira a revisão que abre aqui na aba Baú: corrija qualquer quantidade, veja o que a leitura marcou como incerto e preencha as pendências — o que não deu para ler tem campo para você digitar manualmente o que não foi possível ler. Só quando você confirmar é que os números entram na tabela.',
-    'Leituras se somam: com a revisão aberta, você pode voltar ao jogo, trocar de aba e apertar a tecla de leitura de novo — os novos números entram na mesma revisão, sem apagar o que a leitura anterior (ou você, digitando) já colocou. Cada leitura atualiza só o que ela leu; o resto da tabela fica como estava, e confirmar grava o acumulado de uma vez.',
-    '4. Clique em "Registrar leitura": ela fica salva na hora, com data e hora, separada por liga. Da segunda leitura em diante, a tabela mostra a variação de cada moeda — e a tela Início calcula o seu lucro de hoje, da semana e do mês.',
-    'Outros caminhos: a captura pilha por pilha (' + nomeTecla('bau') + ', com o mouse sobre a pilha no jogo) e o "Editar quantidades" continuam valendo.',
-    'Errou uma leitura? "Desfazer última leitura" apaga a mais recente.'
-  ];
-  for (const t of passos) {
-    const p = document.createElement('p');
-    p.textContent = t;
-    painel.appendChild(p);
-  }
-  return painel;
-}
-
-function painelLeiturasSalvas() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h2');
-  h.textContent = 'Leituras salvas — ' + config.liga;
-  painel.appendChild(h);
-  const leituras = leiturasDaLiga().slice().reverse();
-  if (!leituras.length) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Nenhuma leitura salva nesta liga ainda.';
-    painel.appendChild(p);
-    return painel;
-  }
-  for (const l of leituras) {
-    const total = Object.values(l.moedas || {}).reduce((s, v) => s + (Number(v) || 0), 0);
-    const p = document.createElement('p');
-    p.textContent = new Date(l.quando).toLocaleString('pt-BR') + ' · ' + (l.liga || config.liga) + ' · ' + fmtN(total) + ' itens contados';
-    painel.appendChild(p);
-  }
-  const btnDesf = document.createElement('button');
-  btnDesf.type = 'button';
-  btnDesf.className = 'btn';
-  btnDesf.textContent = 'Desfazer última leitura';
-  btnDesf.addEventListener('click', async () => {
-    const todas = (config.bauLeituras || []).slice().sort((a, b) => a.quando - b.quando);
-    const daLiga = todas.filter((l) => !l.liga || l.liga === config.liga);
-    const ultima = daLiga[daLiga.length - 1];
-    if (ultima) config.bauLeituras = todas.filter((l) => l !== ultima);
-    await salvarConfig();
-    paginaBau();
-  });
-  painel.appendChild(btnDesf);
-  return painel;
-}
-
-function painelHistoricoBau() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h2');
-  h.textContent = 'Histórico de moedas — ' + config.liga;
-  painel.appendChild(h);
-  const intro = document.createElement('p');
-  intro.className = 'texto-fraco';
-  intro.textContent = 'Registro manual de movimentações (comprou, vendeu, gastou), separado das leituras. Serve para você lembrar o que entrou e saiu, com personagem e liga.';
-  painel.appendChild(intro);
-  const form = document.createElement('div');
-  form.className = 'linha-form';
-  const selMoeda = document.createElement('select');
-  selMoeda.className = 'campo-texto';
-  for (const m of (catalogoMoedas || [])) {
-    const op = document.createElement('option');
-    op.value = m.en;
-    op.textContent = m.pt;
-    if (m.en === 'Chaos Orb') op.selected = true;
-    selMoeda.appendChild(op);
-  }
-  form.appendChild(selMoeda);
-  const inQtd = document.createElement('input');
-  inQtd.type = 'number';
-  inQtd.min = '1';
-  inQtd.value = '1';
-  inQtd.className = 'campo-texto';
-  inQtd.style.maxWidth = '90px';
-  form.appendChild(inQtd);
-  const inPers = document.createElement('input');
-  inPers.type = 'text';
-  inPers.className = 'campo-texto';
-  inPers.placeholder = 'Personagem';
-  form.appendChild(inPers);
-  const btnSalvar = document.createElement('button');
-  btnSalvar.type = 'button';
-  btnSalvar.className = 'btn';
-  btnSalvar.textContent = 'Registrar item';
-  btnSalvar.addEventListener('click', async () => {
-    const qtd = Math.max(1, Number(inQtd.value) || 1);
-    config.bauHistorico = [...(config.bauHistorico || []), {
-      moeda: selMoeda.value, quantidade: qtd, quando: Date.now(),
-      personagem: inPers.value.trim(), liga: config.liga
-    }];
-    await salvarConfig();
-    mostrarAviso('Movimentação registrada.');
-    paginaBau();
-  });
-  form.appendChild(btnSalvar);
-  painel.appendChild(form);
-  const termo = bauBusca.trim().toLowerCase();
-  const regs = (config.bauHistorico || [])
-    .filter((r) => r.liga === config.liga)
-    .filter((r) => !termo || (nomeMoedaCatalogo(r.moeda) + ' ' + (r.personagem || '')).toLowerCase().includes(termo))
-    .slice()
-    .sort((a, b) => b.quando - a.quando);
-  if (!regs.length) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Nenhuma movimentação registrada nesta liga.';
-    painel.appendChild(p);
-  } else {
-    const tabela = document.createElement('table');
-    tabela.className = 'tabela-moedas';
-    const thead = document.createElement('thead');
-    thead.innerHTML = '<tr><th>Moeda</th><th>Quantidade</th><th>Data / hora</th><th>Personagem</th><th>Liga</th></tr>';
-    tabela.appendChild(thead);
-    const tbody = document.createElement('tbody');
-    for (const r of regs) {
-      const tr = document.createElement('tr');
-      for (const v of [nomeMoedaCatalogo(r.moeda), fmtN(r.quantidade), new Date(r.quando).toLocaleString('pt-BR'), r.personagem || '—', r.liga || '—']) {
-        const td = document.createElement('td');
-        td.textContent = v;
-        tr.appendChild(td);
-      }
-      tbody.appendChild(tr);
-    }
-    tabela.appendChild(tbody);
-    painel.appendChild(tabela);
-  }
-  const btnCsv = document.createElement('button');
-  btnCsv.type = 'button';
-  btnCsv.className = 'btn';
-  btnCsv.textContent = 'Exportar CSV';
-  btnCsv.disabled = !(config.bauHistorico || []).some((r) => r.liga === config.liga);
-  btnCsv.addEventListener('click', async () => {
-    const linhas = (config.bauHistorico || [])
-      .filter((r) => r.liga === config.liga)
-      .map((r) => ({ moeda: nomeMoedaCatalogo(r.moeda), quantidade: r.quantidade, dataHora: new Date(r.quando).toLocaleString('pt-BR'), personagem: r.personagem || '', liga: r.liga || '' }));
-    let r = null;
-    try { r = await window.atlas.exportarCsvBau(linhas); } catch {}
-    if (r && r.ok) mostrarAviso('Histórico exportado para ' + r.caminho);
-    else if (!r || !r.cancelado) mostrarAviso('Não consegui exportar agora.');
-  });
-  painel.appendChild(btnCsv);
-  return painel;
-}
-
-// >>> FUNCOES PURAS DA REVISAO DO BAU (0.44.1) — extraidas pelo
-// teste tools/teste-bau-0441.cjs; aqui dentro nao usar DOM nem
-// estado global, so os argumentos. >>>
-// Revisao ACUMULADA (pedido dele no teste ao vivo da 0.44.0, ele
-// tem abas de bau especializadas): enquanto houver uma revisao
-// aberta, cada nova leitura FUNDE os valores nela — slot coberto
-// pela nova leitura substitui o da revisao; slot nao coberto
-// mantem o que a revisao ja tinha (de leitura anterior ou
-// digitado por ele). Confirmar grava o acumulado na mesa; o que
-// nem a revisao acumulada cobriu e continua em branco mantem o
-// valor da mesa (nunca zera por ausencia). Zero so entra de slot
-// positivamente visto vazio (estado 'vazia', mostrado como 0).
-function contarEstadosBau(valores) {
-  const c = { lidas: 0, incertas: 0, vazias: 0, pendentes: 0 };
-  for (const en of Object.keys(valores || {})) {
-    const e = valores[en];
-    if (!e) continue;
-    if (e.estado === 'lida') c.lidas++;
-    else if (e.estado === 'incerta') c.incertas++;
-    else if (e.estado === 'vazia') c.vazias++;
-    else if (e.estado === 'nao-lida') c.pendentes++;
-  }
-  return c;
-}
-
-// Funde a leitura nova na revisao acumulada (ou cria a revisao,
-// quando acumulada e null). Cada entrada ganha 'desta': true se a
-// leitura mais recente cobriu o slot com um valor (lida, incerta
-// ou vazia); false se o valor vem de leitura anterior/digitacao.
-function fundirLeituraBau(acumulada, nova) {
-  const valores = {};
-  const base = (acumulada && acumulada.valores) || {};
-  for (const en of Object.keys(base)) valores[en] = { ...base[en], desta: false };
-  for (const en of Object.keys((nova && nova.valores) || {})) {
-    const e = nova.valores[en];
-    if (!e) continue;
-    if (e.estado === 'nao-lida') { if (!valores[en]) valores[en] = { ...e, desta: false }; continue; }
-    const atual = valores[en];
-    // B59 (auditoria 2): correcao MANUAL dele nunca e sobrescrita
-    // por uma leitura nova — nem por 'incerta', nem por 'vazia'.
-    // Se a leitura nova diverge do que ele digitou, ela fica
-    // registrada em leituraNova e a revisao mostra os dois
-    // valores com um botao para ele adotar a leitura, se quiser.
-    // Se CONCORDA com o digitado, a entrada assume a procedencia
-    // da leitura (o numero passa a ser o lido, nao so o digitado).
-    if (atual && atual.estado === 'manual') {
-      const visto = e.estado === 'vazia' ? 0 : e.valor;
-      if (visto === atual.valor) valores[en] = { ...e, desta: true };
-      else valores[en] = { ...atual, desta: false, leituraNova: { valor: visto, estado: e.estado } };
-      continue;
-    }
-    valores[en] = { ...e, desta: true };
-  }
-  const c = contarEstadosBau(valores);
-  return {
-    quando: (acumulada && acumulada.quando) || (nova && nova.quando) || Date.now(),
-    deteccao: (nova && nova.deteccao) || (acumulada && acumulada.deteccao) || null,
-    valores,
-    leituras: ((acumulada && acumulada.leituras) || 0) + 1,
-    // B58: cada fusao (ou criacao) ganha uma geracao nova — os
-    // campos renderizados carregam a geracao e a colheita ignora
-    // campo de geracao velha (renderizacao anterior).
-    geracao: ((acumulada && acumulada.geracao) || 0) + 1,
-    lidas: c.lidas, incertas: c.incertas, vazias: c.vazias, pendentes: c.pendentes
-  };
-}
-
-// O que ele digitou num campo da revisao vira a nova entrada
-// daquele slot: campo em branco = "sem valor para aplicar" (na
-// confirmacao, mantem a mesa); numero igual ao da entrada atual
-// nao muda nada (preserva a procedencia); numero diferente vira
-// entrada 'manual'.
-function entradaAposDigitar(entrada, bruto) {
-  const t = String(bruto == null ? '' : bruto).trim();
-  if (t === '') {
-    if (entrada && entrada.estado === 'nao-lida') return entrada;
-    return { valor: null, estado: 'nao-lida', notas: [], melhorNota: 0, desta: entrada ? !!entrada.desta : false };
-  }
-  // B67 (auditoria 2): quantidade so e valida como inteiro
-  // decimal nao-negativo. Negativo, fracao ou texto NAO viram
-  // zero nem sao truncados: a entrada atual e mantida e quem
-  // chamou marca o campo como invalido (a confirmacao recusa
-  // enquanto houver campo invalido).
-  if (!/^\d+$/.test(t)) return entrada;
-  const n = Number(t);
-  if (entrada && entrada.estado !== 'nao-lida') {
-    const atual = entrada.estado === 'vazia' ? 0 : entrada.valor;
-    if (atual === n) return entrada;
-  }
-  return { valor: n, estado: 'manual', notas: [], melhorNota: 0, desta: entrada ? !!entrada.desta : true };
-}
-
-// B67: o texto digitado e uma quantidade aceitavel? (vazio =
-// 'sem valor para aplicar', valido; qualquer outra coisa precisa
-// ser inteiro decimal nao-negativo).
-function digitadoBauValido(bruto) {
-  const t = String(bruto == null ? '' : bruto).trim();
-  return t === '' || /^\d+$/.test(t);
-}
-
-// Aplica na mesa os valores finais da revisao: finais[en] e um
-// numero (grava) ou null (mantem o valor que a mesa ja tem).
-// Retorna quantas moedas foram aplicadas e quantas mantidas.
-function aplicarRevisaoNaMesa(mesa, finais) {
-  let aplicadas = 0, mantidas = 0;
-  for (const en of Object.keys(finais || {})) {
-    const v = finais[en];
-    if (v === null || v === undefined) { mantidas++; continue; }
-    mesa[en] = v;
-    aplicadas++;
-  }
-  return { aplicadas, mantidas };
-}
-// <<< FUNCOES PURAS DA REVISAO DO BAU <<<
-
-// Antes de qualquer re-renderizacao da aba Bau com a revisao
-// aberta (nova leitura chegando, troca de painel), recolhe o que
-// ele digitou nos campos da revisao para dentro do estado — sem
-// isso, a digitacao se perderia na re-renderizacao.
-function colherDigitadosRevisao() {
-  const rev = revisaoAtual();
-  if (!rev || rev.erro || !rev.valores) return;
-  const inputs = conteudoEl.querySelectorAll('input[data-rev-moeda]');
-  if (!inputs.length) return;
-  for (const inp of inputs) {
-    // B58: campo de uma geracao anterior (renderizacao velha de
-    // uma revisao ja fundida/trocada) nao colhe nada — era assim
-    // que uma digitacao antiga ressuscitava por cima da leitura
-    // nova (o B58: campo 20 -> leitura 32 -> colheita trazia 20).
-    if (inp.dataset.revGeracao && Number(inp.dataset.revGeracao) !== (rev.geracao || 0)) continue;
-    const en = inp.dataset.revMoeda;
-    const atual = rev.valores[en];
-    const novaEntrada = entradaAposDigitar(atual, String(inp.value || ''));
-    if (novaEntrada !== atual) rev.valores[en] = novaEntrada;
-  }
-}
-
-// Icone de moeda do Bau e da revisao (0.44.1, diretriz 19): as
-// variantes Maior/Perfeita destas familias NAO tem arte propria
-// — a pagina delas na poe2wiki mostra o icone da moeda base e os
-// dados do jogo (poe2db) apontam para o mesmo arquivo de arte da
-// base; o que muda e o nivel, que o jogo marca com algarismo
-// romano no canto inferior direito do icone (II = Maior, III =
-// Perfeita). O mapa de icones dessas variantes aponta para a URL
-// verificada da base (tools/reparar-moedas-0441.cjs) e aqui o
-// selo romano entra por cima. As variantes do Joalheiro
-// (Jeweller's) TEM arte propria verificada na wiki, por isso nao
-// estao nesta lista. O mesmo principio vale para gemas e outros
-// itens com nivel (I-XX): asset base + numeral romano do nivel
-// no canto inferior direito.
-const MOEDAS_SELO_NIVEL = {
-  'Greater Orb of Transmutation': 'II', 'Perfect Orb of Transmutation': 'III',
-  'Greater Orb of Augmentation': 'II', 'Perfect Orb of Augmentation': 'III',
-  'Greater Regal Orb': 'II', 'Perfect Regal Orb': 'III',
-  'Greater Exalted Orb': 'II', 'Perfect Exalted Orb': 'III',
-  'Greater Chaos Orb': 'II', 'Perfect Chaos Orb': 'III'
-};
-
-function iconeMoedaEl(m) {
-  const wrap = document.createElement('span');
-  wrap.className = 'moeda-icone';
-  const url = iconesMapa ? (iconesMapa[normIcone(m.en)] || iconesMapa[normIcone(m.pt)] || '') : '';
-  if (url) {
-    const img = document.createElement('img');
-    img.className = 'icone-item icone-tabela';
-    img.src = url;
-    img.alt = '';
-    img.loading = 'lazy';
-    wrap.appendChild(img);
-  }
-  const selo = MOEDAS_SELO_NIVEL[m.en];
-  if (selo) {
-    const s = document.createElement('span');
-    s.className = 'selo-nivel';
-    s.textContent = selo;
-    wrap.appendChild(s);
-  }
-  return wrap;
-}
-
-// Revisao da leitura em massa do Bau (0.44.0, diretriz 16): a
-// leitura por foto da tela chega do processo principal e NADA
-// entra na mesa da liga sem a confirmacao dele aqui. Moeda lida
-// com confianca vem preenchida; incerta vem preenchida e marcada
-// para conferir; slot vazio vem 0; moeda nao lida vira PENDENCIA
-// com o campo vazio para ele digitar manualmente — pendencia
-// deixada em branco mantem o valor que ja estava na mesa (nunca
-// inventa numero nem zera o que ele tinha).
-function painelRevisaoLeituraBau() {
-  const painel = document.createElement('div');
-  painel.className = 'painel revisao-bau';
-  const h = document.createElement('h2');
-  h.textContent = 'Revisão da leitura do baú — ' + config.liga;
-  painel.appendChild(h);
-  const rev0 = revisaoAtual();
-  if (rev0 && rev0.erro) {
-    const p = document.createElement('p');
-    p.textContent = rev0.erro;
-    painel.appendChild(p);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn';
-    btn.textContent = 'Fechar';
-    btn.addEventListener('click', () => { definirRevisao(null); paginaBau(); });
-    painel.appendChild(btn);
-    return painel;
-  }
-  const L = rev0;
-  const mesaRev = mesaDaLiga();
-  const intro = document.createElement('p');
-  intro.className = 'texto-fraco';
-  intro.textContent = 'Li ' + L.lidas + ' moeda(s) com confiança e ' + L.vazias + ' slot(s) vazio(s) (quantidade 0). '
-    + (L.incertas ? L.incertas + ' leitura(s) ficaram incertas — confira as marcadas. ' : '')
-    + (L.pendentes ? L.pendentes + ' não consegui ler: digite manualmente o que não foi possível ler, ou deixe em branco para manter o que já está na tabela. ' : '')
-    + ((L.leituras || 1) > 1 ? 'Esta revisão soma ' + L.leituras + ' leituras: moeda marcada como "Fora desta leitura" mantém o valor mostrado quando você confirmar; "Vazia nesta leitura (0)" zera porque o slot foi visto vazio. ' : '')
-    + 'Nada entra na tabela sem você confirmar.';
-  painel.appendChild(intro);
-  const tabela = document.createElement('table');
-  tabela.className = 'tabela-moedas';
-  const thead = document.createElement('thead');
-  thead.innerHTML = '<tr><th>Moeda</th><th>Quantidade</th><th>Leitura</th></tr>';
-  tabela.appendChild(thead);
-  const tbody = document.createElement('tbody');
-  for (const m of (catalogoMoedas || [])) {
-    const r = (L.valores || {})[m.en] || { estado: 'nao-lida', valor: null };
-    const tr = document.createElement('tr');
-    if (r.estado === 'incerta') tr.className = 'linha-incerta';
-    if (r.estado === 'nao-lida') tr.className = 'linha-pendente';
-    const tdN = document.createElement('td');
-    tdN.appendChild(iconeMoedaEl(m));
-    tdN.appendChild(document.createTextNode(' ' + m.pt));
-    tr.appendChild(tdN);
-    const tdQ = document.createElement('td');
-    const inp = document.createElement('input');
-    inp.type = 'number';
-    inp.min = '0';
-    inp.className = 'campo-texto campo-qtd';
-    inp.dataset.revMoeda = m.en;
-    inp.dataset.revGeracao = String(L.geracao || 0);
-    inp.value = r.estado === 'vazia' ? '0' : (r.valor == null ? '' : String(r.valor));
-    if (r.estado === 'nao-lida') inp.placeholder = 'digite';
-    // B58/B59/B67: digitar sincroniza o ESTADO na hora (a
-    // digitacao vive na revisao, nao so no DOM — sair da secao e
-    // voltar nao perde nada), e texto invalido marca o campo sem
-    // virar zero (a confirmacao recusa enquanto houver invalido).
-    inp.addEventListener('input', () => {
-      const rev = revisaoAtual();
-      if (!rev || rev.geracao !== (L.geracao || 0) || !rev.valores) return;
-      const bruto = String(inp.value || '');
-      if (!digitadoBauValido(bruto)) { inp.classList.add('campo-invalido'); return; }
-      inp.classList.remove('campo-invalido');
-      const atual = rev.valores[m.en];
-      const novaEntrada = entradaAposDigitar(atual, bruto);
-      if (novaEntrada !== atual) rev.valores[m.en] = novaEntrada;
-    });
-    tdQ.appendChild(inp);
-    tr.appendChild(tdQ);
-    const tdE = document.createElement('td');
-    const est = document.createElement('span');
-    est.className = 'rev-estado';
-    est.textContent = r.estado === 'nao-lida'
-      ? 'Não lida — digite (em branco, mantém ' + fmtN(Number(mesaRev[m.en]) || 0) + ')'
-      : (!r.desta && (L.leituras || 1) > 1)
-        ? 'Fora desta leitura — mantém ' + fmtN(r.estado === 'vazia' ? 0 : (r.valor || 0))
-        : r.estado === 'lida' ? 'Lida' : r.estado === 'incerta' ? 'Incerta — confira' : r.estado === 'manual' ? 'Digitada por você' : 'Vazia nesta leitura (0)';
-    tdE.appendChild(est);
-    // B59: a leitura nova divergiu do que ele digitou — mostra os
-    // dois e deixa ELE decidir, em vez de sobrescrever em silencio.
-    if (r.leituraNova) {
-      const div = document.createElement('div');
-      div.className = 'rev-divergencia';
-      const txt = document.createElement('span');
-      txt.textContent = 'A leitura mais recente viu ' + fmtN(r.leituraNova.valor) + ' neste slot.';
-      div.appendChild(txt);
-      const btnUsar = document.createElement('button');
-      btnUsar.type = 'button';
-      btnUsar.className = 'btn btn-mini';
-      btnUsar.textContent = 'Usar ' + fmtN(r.leituraNova.valor);
-      btnUsar.addEventListener('click', () => {
-        const rev = revisaoAtual();
-        if (!rev || !rev.valores || !rev.valores[m.en]) return;
-        const ln = rev.valores[m.en].leituraNova;
-        if (!ln) return;
-        rev.valores[m.en] = { valor: ln.estado === 'vazia' ? null : ln.valor, estado: ln.estado, notas: [], melhorNota: 0, desta: true };
-        paginaBau();
-      });
-      div.appendChild(btnUsar);
-      tdE.appendChild(div);
-    }
-    tr.appendChild(tdE);
-    tbody.appendChild(tr);
-  }
-  tabela.appendChild(tbody);
-  painel.appendChild(tabela);
-  const acoes = document.createElement('div');
-  acoes.className = 'acoes';
-  const btnOk = document.createElement('button');
-  btnOk.type = 'button';
-  btnOk.className = 'btn';
-  btnOk.textContent = 'Confirmar leitura na tabela';
-  btnOk.addEventListener('click', async () => {
-    // B39 (auditoria 2): confirmar so anuncia sucesso com o
-    // salvamento CONFIRMADO pelo processo principal; com falha de
-    // disco, a revisao continua aberta e nada e dado como
-    // aplicado. O botao trava durante a gravacao — uma
-    // confirmacao nunca e processada duas vezes.
-    if (btnOk.disabled) return;
-    if (!(catalogoMoedas || []).length) { mostrarAviso('O catálogo de moedas não carregou nesta sessão — a leitura não foi aplicada. Feche e abra o Atlas e tente de novo.'); tocarSomApp('erro'); return; }
-    const rev = revisaoAtual();
-    const finais = {};
-    for (const inp of painel.querySelectorAll('input[data-rev-moeda]')) {
-      const bruto = String(inp.value || '').trim();
-      // B67: campo invalido recusa a confirmacao inteira, nomeando
-      // a moeda — nada de converter para zero em silencio.
-      if (!digitadoBauValido(bruto)) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(inp.dataset.revMoeda) + ': use um número inteiro, zero ou maior. Nada foi aplicado.'); tocarSomApp('erro'); return; }
-      finais[inp.dataset.revMoeda] = bruto === '' ? null : Number(bruto);
-    }
-    btnOk.disabled = true;
-    const mesa = mesaDaLiga();
-    const { aplicadas, mantidas } = aplicarRevisaoNaMesa(mesa, finais);
-    const salvou = await salvarConfig();
-    btnOk.disabled = false;
-    if (!salvou) { mostrarAviso('Não consegui salvar a leitura no disco — a revisão continua aberta e nada foi dado como aplicado.'); tocarSomApp('erro'); return; }
-    if (revisaoAtual() === rev) definirRevisao(null);
-    tocarSomApp('ok');
-    mostrarAviso('Leitura aplicada na tabela: ' + aplicadas + ' moeda(s) atualizadas' + (mantidas ? ', ' + mantidas + ' mantiveram o valor que já estava' : '') + '. Clique em "Registrar leitura" para salvar no histórico.');
-    paginaBau();
-  });
-  acoes.appendChild(btnOk);
-  const btnNao = document.createElement('button');
-  btnNao.type = 'button';
-  btnNao.className = 'btn';
-  btnNao.textContent = 'Descartar leitura';
-  btnNao.addEventListener('click', () => { definirRevisao(null); mostrarAviso('Leitura descartada — nada foi alterado na tabela.'); paginaBau(); });
-  acoes.appendChild(btnNao);
-  painel.appendChild(acoes);
-  return painel;
-}
-
-// B41/B42 (auditoria 2): colhe os campos de 'Editar quantidades'
-// para a mesa da config ATUAL (mesaDaLiga() na hora do clique —
-// nunca uma referencia guardada de um render antigo, que uma
-// troca de config abandonava e fazia a gravacao sumir em
-// silencio). Valida inteiro nao-negativo; com valor invalido,
-// devolve o nome da moeda para o chamador recusar SEM perder a
-// digitacao. Retorna null quando colheu tudo (ou nao ha edicao).
-function colherEdicaoBau(raiz) {
-  const inputs = raiz ? raiz.querySelectorAll('input[data-moeda]') : [];
-  if (!inputs.length) return null;
-  const mesaAtual = mesaDaLiga();
-  for (const inp of inputs) {
-    const bruto = String(inp.value == null ? '' : inp.value).trim();
-    if (bruto === '') continue; // campo vazio na edicao = nao mexe
-    const n = Number(bruto);
-    if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) return inp.dataset.moeda;
-    mesaAtual[inp.dataset.moeda] = n;
-  }
-  return null;
-}
-
-function paginaBau() {
-  // Revisao aberta: recolhe o que ele digitou antes de redesenhar
-  // (0.44.1) — a digitacao faz parte do acumulado da revisao.
-  colherDigitadosRevisao();
-  // Tamanho dos icones das moedas conforme a tela de quem usa
-  // (0.44.1, diretriz 20): fator = largura fisica da tela / 1920,
-  // com limites saos; em 2560x1440 da ~1,33 e em 1920x1080 da 1.
-  const fatorTelaBau = Math.min(1.45, Math.max(0.9, ((window.screen.width || 1920) * (window.devicePixelRatio || 1)) / 1920));
-  document.documentElement.style.setProperty('--tam-icone-moeda', (26 * fatorTelaBau).toFixed(1) + 'px');
-  conteudoEl.innerHTML = ''; 
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h1');
-  h.textContent = 'Baú — suas moedas';
-  painel.appendChild(h);
-  const intro = document.createElement('p');
-  intro.className = 'texto-fraco';
-  intro.textContent = 'Contabilidade das moedas do baú nesta liga (' + config.liga + '): confira as quantidades, registre a leitura e acompanhe quanto cada moeda variou entre uma leitura e outra. Tudo fica salvo só neste computador.';
-  painel.appendChild(intro);
-  const linhaBusca = document.createElement('div');
-  linhaBusca.className = 'linha-form';
-  const busca = document.createElement('input');
-  busca.type = 'text';
-  busca.className = 'campo-texto bau-busca';
-  busca.placeholder = 'Pesquisar moeda pelo nome...';
-  busca.value = bauBusca;
-  busca.addEventListener('input', () => {
-    bauBusca = busca.value;
-    paginaBau();
-    const el = conteudoEl.querySelector('.bau-busca');
-    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
-  });
-  linhaBusca.appendChild(busca);
-  const selOrdem = document.createElement('select');
-  selOrdem.className = 'campo-texto';
-  for (const [v, t] of [['quantidade', 'Ordenar: quantidade, maior → menor'], ['az', 'Ordenar: nome A–Z'], ['za', 'Ordenar: nome Z–A']]) {
-    const op = document.createElement('option');
-    op.value = v; op.textContent = t;
-    if (bauOrdem === v) op.selected = true;
-    selOrdem.appendChild(op);
-  }
-  selOrdem.addEventListener('change', () => { bauOrdem = selOrdem.value; paginaBau(); });
-  linhaBusca.appendChild(selOrdem);
-  painel.appendChild(linhaBusca);
-  const barra = document.createElement('div');
-  barra.className = 'acoes';
-  for (const [id, rotulo] of [['como', 'Como ler o baú'], ['historico', 'Histórico'], ['leituras', 'Leituras salvas']]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn' + (bauPainelAberto === id ? ' ativo' : '');
-    b.textContent = rotulo;
-    b.addEventListener('click', () => { bauPainelAberto = bauPainelAberto === id ? '' : id; paginaBau(); });
-    barra.appendChild(b);
-  }
-  painel.appendChild(barra);
-  conteudoEl.appendChild(painel);
-  if (bauPainelAberto === 'como') conteudoEl.appendChild(painelComoLerBau());
-  if (bauPainelAberto === 'historico') conteudoEl.appendChild(painelHistoricoBau());
-  if (bauPainelAberto === 'leituras') conteudoEl.appendChild(painelLeiturasSalvas());
-  if (revisaoAtual()) conteudoEl.appendChild(painelRevisaoLeituraBau());
-
-  // ----- Tabela principal de moedas -----
-  const painelTab = document.createElement('div');
-  painelTab.className = 'painel';
-  const leituras = leiturasDaLiga();
-  const ultima = leituras[leituras.length - 1] || null;
-  const anterior = leituras[leituras.length - 2] || null;
-  const mesa = mesaDaLiga();
-  const mesaIgualUltima = !!ultima && (catalogoMoedas || []).every((m) => (Number(mesa[m.en]) || 0) === (Number((ultima.moedas || {})[m.en]) || 0));
-  const refAnterior = mesaIgualUltima ? anterior : ultima;
-  const acoesTab = document.createElement('div');
-  acoesTab.className = 'acoes';
-  const btnLer = document.createElement('button');
-  btnLer.type = 'button';
-  btnLer.className = 'btn';
-  btnLer.textContent = 'Registrar leitura agora';
-  btnLer.addEventListener('click', async () => {
-    // B61: sem catalogo, registrar gravaria uma leitura toda
-    // zerada no historico — recusa honesta em vez disso.
-    if (!(catalogoMoedas || []).length) { mostrarAviso('O catálogo de moedas não carregou nesta sessão — a leitura não foi registrada.'); return; }
-    // B42: com a edicao aberta, PRIMEIRO colhe e salva o que foi
-    // digitado — registrar a leitura nunca descarta digitacao.
-    if (bauEditando) {
-      const invalida = colherEdicaoBau(painelTab);
-      if (invalida) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(invalida) + ': use um número inteiro, zero ou maior. Nada foi registrado.'); return; }
-      const salvouEd = await salvarConfig();
-      if (!salvouEd) { mostrarAviso('Não consegui salvar as quantidades — a leitura não foi registrada e sua digitação continua na tela.'); return; }
-      bauEditando = false;
-    }
-    const mesaAtual = mesaDaLiga(); // B41: mesa da config atual
-    const moedas = {};
-    for (const m of (catalogoMoedas || [])) moedas[m.en] = Number(mesaAtual[m.en]) || 0;
-    config.bauLeituras = [...(config.bauLeituras || []), { quando: Date.now(), liga: config.liga, moedas }].slice(-60);
-    const salvou = await salvarConfig();
-    if (!salvou) { mostrarAviso('Não consegui salvar a leitura agora — ela não entrou no histórico.'); paginaBau(); return; }
-    mostrarAviso('Leitura registrada com ' + Object.values(moedas).reduce((s, v) => s + v, 0) + ' itens contados.');
-    paginaBau();
-  });
-  acoesTab.appendChild(btnLer);
-  const btnEditar = document.createElement('button');
-  btnEditar.type = 'button';
-  btnEditar.className = 'btn';
-  btnEditar.textContent = bauEditando ? 'Salvar quantidades' : 'Editar quantidades';
-  btnEditar.addEventListener('click', async () => {
-    if (bauEditando) {
-      // B41/B67: colhe para a mesa ATUAL com validacao — valor
-      // invalido ou falha de gravacao MANTEM a edicao aberta com
-      // a digitacao na tela; nada de sucesso falso.
-      const invalida = colherEdicaoBau(painelTab);
-      if (invalida) { mostrarAviso('Quantidade inválida em ' + nomeMoedaCatalogo(invalida) + ': use um número inteiro, zero ou maior.'); return; }
-      const salvou = await salvarConfig();
-      if (!salvou) { mostrarAviso('Não consegui salvar as quantidades agora — a edição continua aberta com o que você digitou.'); return; }
-      bauEditando = false;
-      mostrarAviso('Quantidades salvas. Registre a leitura para entrar no histórico.');
-    } else bauEditando = true;
-    paginaBau();
-  });
-  acoesTab.appendChild(btnEditar);
-  if (leituras.length) {
-    const btnDesf = document.createElement('button');
-    btnDesf.type = 'button';
-    btnDesf.className = 'btn';
-    btnDesf.textContent = 'Desfazer última leitura';
-    btnDesf.addEventListener('click', async () => {
-      const todas = (config.bauLeituras || []).slice().sort((a, b) => a.quando - b.quando);
-      const daLiga = todas.filter((l) => !l.liga || l.liga === config.liga);
-      const ult = daLiga[daLiga.length - 1];
-      if (ult) config.bauLeituras = todas.filter((l) => l !== ult);
-      await salvarConfig();
-      paginaBau();
-    });
-    acoesTab.appendChild(btnDesf);
-  }
-  painelTab.appendChild(acoesTab);
-  if (!ultima) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Ainda não há leitura nesta liga: confira as quantidades abaixo e clique em "Registrar leitura agora" — essa vira a leitura base.';
-    painelTab.appendChild(p);
-  } else if (!anterior && mesaIgualUltima) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Só a leitura base por enquanto: a variação aparece quando você registrar a próxima leitura.';
-    painelTab.appendChild(p);
-  }
-  const termo = bauBusca.trim().toLowerCase();
-  let linhas = (catalogoMoedas || []).map((m) => ({
-    en: m.en, pt: m.pt,
-    qtd: Number(mesa[m.en]) || 0,
-    antes: refAnterior ? (Number((refAnterior.moedas || {})[m.en]) || 0) : null
-  }));
-  if (termo) linhas = linhas.filter((l) => l.pt.toLowerCase().includes(termo) || l.en.toLowerCase().includes(termo));
-  if (bauOrdem === 'quantidade') linhas.sort((a, b) => b.qtd - a.qtd || a.pt.localeCompare(b.pt));
-  if (bauOrdem === 'az') linhas.sort((a, b) => a.pt.localeCompare(b.pt));
-  if (bauOrdem === 'za') linhas.sort((a, b) => b.pt.localeCompare(a.pt));
-  const tabela = document.createElement('table');
-  tabela.className = 'tabela-moedas';
-  const thead = document.createElement('thead');
-  thead.innerHTML = '<tr><th>Moeda</th><th>Quantidade atual</th><th>Leitura anterior</th><th>Variação</th></tr>';
-  tabela.appendChild(thead);
-  const tbody = document.createElement('tbody');
-  for (const l of linhas) {
-    const tr = document.createElement('tr');
-    if (!l.qtd) tr.className = 'linha-zero';
-    const tdN = document.createElement('td');
-    tdN.appendChild(iconeMoedaEl(l));
-    tdN.appendChild(document.createTextNode(' ' + l.pt));
-    tr.appendChild(tdN);
-    const tdQ = document.createElement('td');
-    if (bauEditando) {
-      const inp = document.createElement('input');
-      inp.type = 'number';
-      inp.min = '0';
-      inp.value = String(l.qtd);
-      inp.dataset.moeda = l.en;
-      inp.className = 'campo-texto campo-qtd';
-      tdQ.appendChild(inp);
-    } else tdQ.textContent = fmtN(l.qtd);
-    tr.appendChild(tdQ);
-    const tdA = document.createElement('td');
-    tdA.textContent = l.antes == null ? '—' : fmtN(l.antes);
-    tr.appendChild(tdA);
-    const tdV = document.createElement('td');
-    if (l.antes == null) tdV.textContent = ultima ? 'base' : '—';
-    else {
-      const dif = l.qtd - l.antes;
-      tdV.textContent = dif === 0 ? '0' : (dif > 0 ? '▲ +' : '▼ ') + fmtN(dif);
-      tdV.className = dif > 0 ? 'var-sobe' : (dif < 0 ? 'var-desce' : '');
-    }
-    tr.appendChild(tdV);
-    tbody.appendChild(tr);
-  }
-  tabela.appendChild(tbody);
-  painelTab.appendChild(tabela);
-  conteudoEl.appendChild(painelTab);
-
-  // ----- Precificar itens do bau (funcao separada) -----
-  const painelItens = document.createElement('div');
-  painelItens.className = 'painel';
-  const hI = document.createElement('h2');
-  hI.textContent = 'Precificar itens do baú — vender ou desencantar';
-  painelItens.appendChild(hI);
-  const introI = document.createElement('p');
-  introI.className = 'texto-fraco';
-  introI.textContent = 'Capture itens do baú um por um e precifique sem sair do jogo: com o jogo na frente, passe o mouse sobre o item e aperte ' + nomeTecla('bau') + '. Pela sua regra: o que vale menos de 1 Exalted, desencanta. Se o item capturado for uma pilha de moeda, a quantidade entra na tabela de moedas acima.';
-  painelItens.appendChild(introI);
-  const totais = document.createElement('p');
-  totais.className = 'cmp-titulo';
-  // 0.43.0: o botao em tela "Capturar pilha ou item" foi REMOVIDO.
-  // Clicar nele trazia o Atlas para a frente, o jogo perdia o foco
-  // e o Ctrl+C da captura validada nao alcancava o jogo — o fluxo
-  // nao funcionava. A captura do Bau agora e pelo atalho global
-  // configuravel (acao "bau", padrao F8 desde a 0.43.1 — Alt+B abria
-  // a busca dentro do jogo e a leitura nao acontecia), com o jogo em foco;
-  // a ingestao e a mesma de antes (ingerirCapturaBau).
-  const dicaCap = document.createElement('p');
-  dicaCap.className = 'texto-fraco';
-  dicaCap.textContent = 'Para capturar com o jogo aberto: passe o mouse sobre a pilha ou o item no jogo e aperte ' + nomeTecla('bau') + ' (atalho do Baú, trocável em Configurações → Atalhos). A moeda entra na tabela acima; o item aparece na lista abaixo.';
-  painelItens.appendChild(dicaCap);
-  const labLigas = document.createElement('label');
-  labLigas.className = 'check-linha';
-  const chkLigas = document.createElement('input');
-  chkLigas.type = 'checkbox';
-  chkLigas.checked = bauTodasLigas;
-  chkLigas.addEventListener('change', () => { bauTodasLigas = chkLigas.checked; paginaBau(); });
-  labLigas.appendChild(chkLigas);
-  labLigas.appendChild(document.createTextNode(' Mostrar itens de todas as ligas'));
-  painelItens.appendChild(labLigas);
-  painelItens.appendChild(totais);
-  conteudoEl.appendChild(painelItens);
-  conteudoEl.appendChild(painelAlertasPreco());
-  conteudoEl.appendChild(painelConversor());
-  conteudoEl.appendChild(painelHistoricoPrecos());
-  const lista = document.createElement('div');
-  let itens = (config.bau || []).map((item, i) => ({ item, i }));
-  if (!bauTodasLigas) itens = itens.filter(({ item }) => !item.liga || item.liga === config.liga);
-  if (termo) itens = itens.filter(({ item }) => [item.nome, item.base, item.classe, item.raridade].join(' ').toLowerCase().includes(termo));
-  if (bauOrdem === 'az') itens.sort((a, b) => String(a.item.nome || '').localeCompare(String(b.item.nome || '')));
-  if (bauOrdem === 'za') itens.sort((a, b) => String(b.item.nome || '').localeCompare(String(a.item.nome || '')));
-  if (!itens.length) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = termo ? 'Nenhum item bate com a busca.' : 'Nenhum item capturado ainda.';
-    lista.appendChild(p);
-  }
-  // 0.42.0: uma parcela por item (indice -> mediana). Clicar de novo
-  // no MESMO item substitui a parcela anterior; antes cada clique
-  // somava de novo e o total inflava como se fossem dois itens.
-  // B63 (auditoria 2): a parcela guarda a LIGA da consulta e os
-  // totais separam por liga e moeda; uma consulta que FALHA tira
-  // a parcela anterior do item (o total nunca fica exibindo um
-  // preco que a tela diz nao ter achado); e so a resposta mais
-  // recente de cada cartao vale.
-  const parcelas = new Map();
-  const atualizarTotais = () => {
-    const somas = new Map();
-    for (const pc of parcelas.values()) {
-      const chave = (pc.liga || 'sem liga registrada') + '|' + pc.moeda;
-      somas.set(chave, (somas.get(chave) || 0) + pc.valor);
-    }
-    if (!somas.size) { totais.textContent = ''; return; }
-    const partes = [];
-    for (const [chave, soma] of somas) {
-      const [liga, moeda] = chave.split('|');
-      partes.push(fmtN(soma) + ' ' + nomeMoeda(moeda) + ' (' + liga + ')');
-    }
-    totais.textContent = 'Soma estimada dos itens precificados: ' + partes.join(' · ') + ' (soma das medianas, por liga e moeda, sem converter)';
-  };
-  itens.forEach(({ item, i }) => {
-    const cartao = document.createElement('div');
-    cartao.className = 'cartao';
-    const nome = document.createElement('div');
-    nome.className = 'nome';
-    const urlB = iconesMapa ? (iconesMapa[normIcone(item.nome)] || iconesMapa[normIcone(item.base)] || '') : '';
-    if (urlB) {
-      const imgB = document.createElement('img');
-      imgB.className = 'icone-item';
-      imgB.src = urlB; imgB.alt = ''; imgB.loading = 'lazy';
-      nome.appendChild(imgB);
-    }
-    nome.appendChild(document.createTextNode(' ' + (item.nome || '(sem nome)')));
-    cartao.appendChild(nome);
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    meta.textContent = [item.raridade, item.classe].filter(Boolean).join(' · ');
-    cartao.appendChild(meta);
-    const resultado = document.createElement('div');
-    resultado.className = 'cmp-resultado';
-    const acoes = document.createElement('div');
-    acoes.className = 'acoes';
-    const btnPreco = document.createElement('button');
-    btnPreco.type = 'button';
-    btnPreco.className = 'btn';
-    btnPreco.textContent = 'Preço rápido';
-    let consultaDoCartao = 0; // B63: so a resposta mais recente vale
-    btnPreco.addEventListener('click', async () => {
-      const minhaConsulta = ++consultaDoCartao;
-      resultado.textContent = 'Consultando o trade oficial...';
-      const d = analisarItem(item.texto || '');
-      if (!d) { resultado.textContent = 'Não consegui ler o texto deste item.'; return; }
-      let r = null;
-      try {
-        r = await window.atlas.precificar({ nome: d.nome, base: d.base, classe: d.classe, raridade: d.raridade, ilvl: d.ilvl || null, modificadores: d.modificadores || [], liga: item.liga || config.liga });
-      } catch {}
-      if (minhaConsulta !== consultaDoCartao) return; // chegou resposta velha depois de um clique novo
-      if (!r || !r.ok) {
-        // B63: falhou, a parcela anterior SAI da soma — a tela nao
-        // pode dizer 'sem anuncios' e o total continuar contando
-        // o preco antigo como se nada tivesse acontecido.
-        const tinha = parcelas.delete(i);
-        if (tinha) atualizarTotais();
-        resultado.textContent = 'Sem anúncios parecidos agora — tente de novo em alguns segundos.' + (tinha ? ' A parcela anterior deste item saiu da soma.' : '');
-        return;
-      }
-      const moeda = r.grupo.moeda;
-      parcelas.set(i, { moeda, valor: Number(r.grupo.mediana || 0), liga: item.liga || config.liga, quando: Date.now() });
-      atualizarTotais();
-      let veredito = '';
-      if (moeda === 'exalted') veredito = r.grupo.mediana >= 1 ? ' → VENDER (vale 1 Exalted ou mais)' : ' → DESENCANTAR (abaixo de 1 Exalted, sua regra)';
-      resultado.textContent = '≈ ' + fmtN(r.grupo.mediana) + ' ' + nomeMoeda(moeda) + ' (mediana de ' + r.grupo.n + ' anúncios)' + veredito;
-    });
-    acoes.appendChild(btnPreco);
-    const rem = document.createElement('button');
-    rem.type = 'button';
-    rem.className = 'btn';
-    rem.textContent = 'Remover';
-    rem.addEventListener('click', async () => {
-      try { config.bau = await window.atlas.removerBau(i); }
-      catch { mostrarAviso('Não consegui salvar essa mudança agora — ela foi desfeita.'); return; }
-      paginaBau();
-    });
-    acoes.appendChild(rem);
-    cartao.appendChild(acoes);
-    cartao.appendChild(resultado);
-    lista.appendChild(cartao);
-  });
-  conteudoEl.appendChild(lista);
-  if (!iconesMapa) carregarIcones().then(() => { if (secaoAtual === 'bau') paginaBau(); });
-  if (!catalogoMoedas) carregarCatalogoMoedas().then(() => { if (secaoAtual === 'bau') paginaBau(); });
-}
-
-// ===== Lucro do bau na Inicio (0.22.0, modelo do mapa) =====
-// Lucro = o que entrou menos o que saiu entre as leituras salvas,
-// NA PROPRIA moeda (sem converter). Com uma leitura so, ela e a base
-// e o lucro fica em zero ate a proxima leitura.
 
 // A antiga Visao Geral, absorvida pela Inicio (0.27.0): um resumo
 // compacto do que esta configurado e guardado no Atlas.
@@ -6402,7 +5435,7 @@ function painelResumoAtlas() {
   painel.appendChild(h);
   const linhas = [
     'Versão ' + (window.atlas ? window.atlas.versao : '—') + ' · Liga: ' + config.liga + ' · Tema: ' + config.tema + ' · texto ' + config.fonte + '%',
-    'Peças em Meu Equipamento: ' + (config.equipamentos || []).length + ' · Builds salvas: ' + (config.builds || []).length + ' · Itens no Baú: ' + (config.bau || []).length + ' · Leituras do baú: ' + leiturasDaLiga().length
+    'Peças em Meu Equipamento: ' + (config.equipamentos || []).length + ' · Builds salvas: ' + (config.builds || []).length
   ];
   for (const l of linhas) {
     const p = document.createElement('p');
@@ -6458,101 +5491,6 @@ function painelResumoSessao() {
   return painel;
 }
 
-function painelLucro() {
-  const painel = document.createElement('div');
-  painel.className = 'painel';
-  const h = document.createElement('h2');
-  h.textContent = 'Lucro do baú (entrou − saiu entre leituras, na própria moeda)';
-  painel.appendChild(h);
-  const leituras = leiturasDaLiga();
-  if (!leituras.length) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Nenhuma leitura do baú nesta liga ainda. Abra a aba Baú, confira as quantidades das moedas e clique em "Registrar leitura agora".';
-    painel.appendChild(p);
-    return painel;
-  }
-  const ultima = leituras[leituras.length - 1];
-  const base = leituras[0];
-  const deltaJanela = (en, inicioMs) => {
-    let ref = base;
-    for (const l of leituras) if (l.quando <= inicioMs) ref = l;
-    return (Number((ultima.moedas || {})[en]) || 0) - (Number((ref.moedas || {})[en]) || 0);
-  };
-  const agora = new Date();
-  const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime();
-  const grade = document.createElement('div');
-  grade.className = 'grade lucro-grade';
-  for (const en of ['Exalted Orb', 'Chaos Orb', 'Divine Orb']) {
-    const c = document.createElement('section');
-    c.className = 'painel lucro-cartao';
-    const h3 = document.createElement('h3');
-    const url = iconesMapa ? (iconesMapa[normIcone(en)] || '') : '';
-    if (url) {
-      const img = document.createElement('img');
-      img.className = 'icone-item icone-tabela';
-      img.src = url; img.alt = ''; img.loading = 'lazy';
-      h3.appendChild(img);
-    }
-    h3.appendChild(document.createTextNode(' ' + nomeMoedaCatalogo(en)));
-    c.appendChild(h3);
-    const total = document.createElement('p');
-    total.className = 'lucro-total';
-    total.textContent = 'Total no baú: ' + fmtN(Number((ultima.moedas || {})[en]) || 0);
-    c.appendChild(total);
-    const fmtDelta = (rotulo, v) => {
-      const p = document.createElement('p');
-      p.textContent = rotulo + ': ' + (v > 0 ? '+' : '') + fmtN(v);
-      if (v > 0) p.className = 'var-sobe';
-      if (v < 0) p.className = 'var-desce';
-      c.appendChild(p);
-    };
-    fmtDelta('Hoje', deltaJanela(en, inicioHoje));
-    fmtDelta('Esta semana', deltaJanela(en, Date.now() - 7 * 86400000));
-    fmtDelta('Este mês', deltaJanela(en, Date.now() - 30 * 86400000));
-    grade.appendChild(c);
-  }
-  painel.appendChild(grade);
-  if (leituras.length === 1) {
-    const p = document.createElement('p');
-    p.className = 'texto-fraco';
-    p.textContent = 'Só a leitura base por enquanto: o lucro fica em zero até a próxima leitura gerar a primeira variação.';
-    painel.appendChild(p);
-  }
-  const acoes = document.createElement('div');
-  acoes.className = 'acoes';
-  const btnRel = document.createElement('button');
-  btnRel.type = 'button';
-  btnRel.className = 'btn';
-  btnRel.textContent = 'Relatório detalhado';
-  btnRel.addEventListener('click', () => irPara('bau'));
-  acoes.appendChild(btnRel);
-  const btnCartao = document.createElement('button');
-  btnCartao.type = 'button';
-  btnCartao.className = 'btn';
-  btnCartao.textContent = 'Copiar cartão de lucro';
-  btnCartao.disabled = leituras.length < 2;
-  btnCartao.title = leituras.length < 2 ? 'Leia o baú algumas vezes para gerar o cartão' : 'Copia um resumo do lucro para colar onde quiser';
-  btnCartao.addEventListener('click', async () => {
-    const linhasTxt = ['Lucro do baú — Atlas do Exilado · ' + config.liga];
-    for (const en of ['Exalted Orb', 'Chaos Orb', 'Divine Orb']) {
-      linhasTxt.push(nomeMoedaCatalogo(en) + ': total ' + fmtN(Number((ultima.moedas || {})[en]) || 0)
-        + ' · hoje ' + (deltaJanela(en, inicioHoje) >= 0 ? '+' : '') + fmtN(deltaJanela(en, inicioHoje))
-        + ' · semana ' + (deltaJanela(en, Date.now() - 7 * 86400000) >= 0 ? '+' : '') + fmtN(deltaJanela(en, Date.now() - 7 * 86400000))
-        + ' · mês ' + (deltaJanela(en, Date.now() - 30 * 86400000) >= 0 ? '+' : '') + fmtN(deltaJanela(en, Date.now() - 30 * 86400000)));
-    }
-    linhasTxt.push('Última leitura: ' + new Date(ultima.quando).toLocaleString('pt-BR'));
-    try { await navigator.clipboard.writeText(linhasTxt.join('\n')); mostrarAviso('Cartão de lucro copiado — é só colar onde quiser.'); }
-    catch { mostrarAviso('Não consegui copiar agora.'); }
-  });
-  acoes.appendChild(btnCartao);
-  painel.appendChild(acoes);
-  const rodape = document.createElement('p');
-  rodape.className = 'texto-fraco';
-  rodape.textContent = 'Última leitura em ' + config.liga + ': ' + new Date(ultima.quando).toLocaleString('pt-BR');
-  painel.appendChild(rodape);
-  return painel;
-}
 
 // ===== Alertas de preco, conversor e historico (0.26.0) =====
 async function verificarAlertasPreco() {
@@ -6602,7 +5540,7 @@ function painelAlertasPreco() {
     btnX.type = 'button';
     btnX.className = 'btn';
     btnX.textContent = 'Remover';
-    btnX.addEventListener('click', async () => { config.alertas.splice(i, 1); await salvarConfig(); paginaBau(); });
+    btnX.addEventListener('click', async () => { config.alertas.splice(i, 1); await salvarConfig(); paginaInicio(); });
     linha.appendChild(btnX);
     painel.appendChild(linha);
   }
@@ -6610,7 +5548,7 @@ function painelAlertasPreco() {
   form.className = 'linha-form';
   const selMoeda = document.createElement('select');
   selMoeda.className = 'campo-texto';
-  const listaAlerta = (typeof catalogoMoedas !== 'undefined' && catalogoMoedas && catalogoMoedas.length) ? catalogoMoedas : [
+  const listaAlerta = [
     { en: 'Divine Orb', pt: 'Orbe Divino' }, { en: 'Exalted Orb', pt: 'Orbe Exaltado' }, { en: 'Chaos Orb', pt: 'Orbe do Caos' }, { en: 'Regal Orb', pt: 'Orbe Real' }, { en: 'Orb of Alchemy', pt: 'Orbe de Alquimia' }
   ];
   for (const m of listaAlerta) {
@@ -6649,7 +5587,7 @@ function painelAlertasPreco() {
     config.alertas.push({ nome: selMoeda.value, condicao: selCond.value, valor, moedaRef: selRef.value, ultimoAviso: 0 });
     await salvarConfig();
     mostrarAviso('Alerta criado. Use "Verificar agora" ou deixe o Atlas aberto.');
-    paginaBau();
+    paginaInicio();
   });
   form.appendChild(btnAdd);
   const btnVer = document.createElement('button');
@@ -6760,7 +5698,7 @@ function painelHistoricoPrecos() {
   (async () => {
     let hist = null;
     try { hist = await window.atlas.historicoPrecos(); } catch {}
-    if (secaoAtual !== 'bau') return;
+    if (secaoAtual !== 'inicio') return;
     const entradas = ((hist && hist.entradas) || []).slice(-15).reverse();
     corpo.innerHTML = '';
     if (!entradas.length) {
@@ -6951,8 +5889,6 @@ function blocoAtalhos() {
     preco: 'Abre o painel de preço do item sob o mouse no jogo, consultando o trade oficial. Apertar a mesma tecla de novo fecha o painel, sem capturar outra vez.',
     dps: 'Calcula o DPS da arma sob o mouse e mostra o resultado no painel, sem sair do jogo.',
     equipamento: 'Captura a peça sob o mouse e salva em Meu Equipamento, para comparar com o mercado quando quiser.',
-    bau: 'Captura a pilha ou o item do baú sob o mouse, com o jogo na frente: moeda entra na tabela do Baú e item entra na lista de itens do Baú.',
-    bauLeitura: 'Fotografa a tela com a aba de moedas do baú aberta no jogo e lê as quantidades de todas as moedas de uma vez. A leitura abre para revisão na aba Baú e só entra na tabela quando você confirmar.'
   };
   for (const acao of ACOES) {
     const linha = document.createElement('div');
@@ -6975,7 +5911,7 @@ function blocoAtalhos() {
   }
   const nota = document.createElement('p');
   nota.className = 'texto-fraco';
-  nota.textContent = 'Dica: prefira combinações com Alt (ex.: Alt+E) ou teclas de função (F9, F10) — uma tecla comum sozinha dispara enquanto você digita em qualquer programa. Padrão: Preço rápido Alt+E, DPS Alt+Q, Meu Equipamento Alt+W, Captura do Baú F8, Leitura em massa do Baú F7 (combina com o F9/F10 do controle via PowerToys).';
+  nota.textContent = 'Dica: prefira combinações com Alt (ex.: Alt+E) ou teclas de função (F9, F10) — uma tecla comum sozinha dispara enquanto você digita em qualquer programa. Padrão: Preço rápido Alt+E, DPS Alt+Q, Meu Equipamento Alt+W (combina com o F9/F10 do controle via PowerToys).';
   painel.appendChild(nota);
   conteudoEl.appendChild(painel);
 }
@@ -7294,7 +6230,7 @@ function blocoDados() {
   // Mover dados entre ligas: itens capturados ganham a marca da liga
   // atual; este botao remarca os de outra liga para a liga atual.
   const ligasNosDados = new Set();
-  for (const item of [...(config.bau || []), ...(config.equipamentos || [])]) if (item.liga && item.liga !== config.liga) ligasNosDados.add(item.liga);
+  for (const item of [...(config.equipamentos || [])]) if (item.liga && item.liga !== config.liga) ligasNosDados.add(item.liga);
   if (ligasNosDados.size) {
     const linhaMover = document.createElement('div');
     linhaMover.className = 'config-linha';
@@ -7306,13 +6242,12 @@ function blocoDados() {
     btnMover.textContent = 'Mover para a liga atual (' + config.liga + ')';
     btnMover.addEventListener('click', async () => {
       // A remarcacao acontece no processo principal (operacao propria
-      // dados:remarcar-liga): bau e equipamentos nao viajam no salvar
+      // dados:remarcar-liga): equipamentos nao viajam no salvar
       // generico (A02), entao remarcar so aqui no renderer se perdia
       // no restart (regressao da 0.40.0, corrigida na 0.40.1).
       let r = null;
       try { r = await window.atlas.remarcarLigaItens(); } catch {}
       if (r && r.ok) {
-        config.bau = r.bau;
         config.equipamentos = r.equipamentos;
         configRemota = JSON.parse(JSON.stringify(config));
         mostrarAviso('Itens remarcados para ' + config.liga + '.');
@@ -7328,9 +6263,9 @@ function blocoDados() {
   const btnLimpar = document.createElement('button');
   btnLimpar.type = 'button';
   btnLimpar.className = 'btn';
-  btnLimpar.textContent = 'Limpar Baú, leituras e marcações da campanha';
+  btnLimpar.textContent = 'Limpar marcações da campanha';
   btnLimpar.addEventListener('click', async () => {
-    if (!confirm('Apagar os itens do Baú, as leituras de moedas e as marcações do Guia da Campanha? Suas peças, builds e atalhos ficam.')) return;
+    if (!confirm('Apagar as marcações do Guia da Campanha? Suas peças, builds e atalhos ficam.')) return;
     try {
       const nova = await window.atlas.limparDados();
       if (nova) { config = nova; configRemota = JSON.parse(JSON.stringify(nova)); }
@@ -7568,7 +6503,6 @@ function renderizar() {
   if (secaoAtual === 'builds') return paginaBuilds();
   if (secaoAtual === 'filtros') return paginaFiltros();
   if (secaoAtual === 'configuracoes') return paginaConfiguracoes();
-  if (secaoAtual === 'bau') return paginaBau();
   if (secaoAtual === 'guias') return paginaGuias();
   const s = SECOES.find((x) => x.id === secaoAtual);
   paginaEmConstrucao(s ? s.nome : 'Atlas do Exilado');
@@ -7736,7 +6670,6 @@ ligaEl.addEventListener('change', async () => {
     return;
   }
   mostrarAviso('Liga salva: ' + config.liga);
-  if (secaoAtual === 'bau') paginaBau(); // A24: o Bau aberto nao fica na liga antiga
 });
 
 async function iniciar() {
@@ -7769,7 +6702,6 @@ async function iniciar() {
       aplicarConfig();
       if (secaoAtual === 'equipamento') paginaEquipamento();
       if (secaoAtual === 'inicio') paginaInicio();
-      if (secaoAtual === 'bau' && nova.liga !== ligaAntes) paginaBau();
     });
     window.atlas.aoNavegar((secao) => irPara(secao));
     // Sons dos paineis (0.30.0): quando a janelinha nao pode tocar
@@ -7777,49 +6709,6 @@ async function iniciar() {
     // principal reenvia o evento para ca e a janela principal toca —
     // ela ja recebeu os gestos do Weslley usando o Atlas.
     if (window.atlas.aoSom) window.atlas.aoSom((t) => tocarSomApp(t === 'erro' ? 'erro' : 'ok'));
-    // Captura do Bau pelo atalho global (0.43.0): o processo
-    // principal captura com o jogo em foco e manda o texto para ca;
-    // a ingestao e a mesma da tela do Bau (ingerirCapturaBau).
-    if (window.atlas.aoCapturaBau) window.atlas.aoCapturaBau(async (d) => {
-      const r = await ingerirCapturaBau(d && d.texto);
-      tocarSomApp(r.ok ? 'ok' : 'erro');
-      mostrarAviso(r.msg);
-      if (secaoAtual === 'bau') paginaBau();
-    });
-    // Leitura em massa do Bau (0.44.0; revisao ACUMULADA na
-    // 0.44.1): o processo principal fotografa a tela e le as
-    // moedas; aqui a leitura entra na REVISAO da aba Bau — se ja
-    // houver uma revisao aberta, a nova leitura se FUNDE nela
-    // (o que ela leu substitui; o que nao cobriu mantem o que a
-    // revisao ja tinha, inclusive o que ele digitou). Nada entra
-    // na mesa sem a confirmacao dele. Erro de leitura NAO fecha
-    // uma revisao aberta: so avisa.
-    if (window.atlas.aoLeituraBau) window.atlas.aoLeituraBau((r) => {
-      if (r && r.ok && r.leitura) {
-        // B60: a leitura funde no rascunho DA LIGA ATUAL — um
-        // rascunho aberto em outra liga nunca recebe estes numeros.
-        const aberta = revisaoAtual();
-        const jaAberta = !!(aberta && !aberta.erro && aberta.valores);
-        if (jaAberta) colherDigitadosRevisao();
-        definirRevisao(fundirLeituraBau(jaAberta ? aberta : null, r.leitura));
-        tocarSomApp('ok');
-        irPara('bau');
-        mostrarAviso(jaAberta
-          ? 'Nova leitura somada à revisão aberta: o que ela leu atualiza a revisão; o que ela não cobriu mantém o que já estava — e o que você digitou continua valendo. Confirme quando terminar.'
-          : 'Leitura do baú pronta: confira as quantidades na revisão antes de confirmar.');
-      } else {
-        const erro = (r && r.erro) || 'Não consegui ler a tela do baú agora.';
-        tocarSomApp('erro');
-        const aberta = revisaoAtual();
-        if (aberta && !aberta.erro && aberta.valores) {
-          mostrarAviso(erro + ' A revisão que estava aberta foi mantida.');
-          irPara('bau');
-        } else {
-          definirRevisao({ erro });
-          irPara('bau');
-        }
-      }
-    });
     // Atividade de mouse (0.32.0): clique ou rodinha na janela
     // principal avisam o processo principal (no maximo 1x a cada
     // 3s) — e assim que o modo Automatico sabe que o ultimo input

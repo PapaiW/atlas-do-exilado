@@ -73,7 +73,6 @@ function carregar(userData, opcoes = {}) {
     if (id === 'electron') return electronStub;
     if (id === 'node:child_process') return cpStub;
     if (id === 'node:fs') return fsWrap;
-    if (id === './leitura-bau.cjs') return { capturarLeituraBau: async () => ({ erro: 'stub de teste' }) };
     if (id.startsWith('node:')) return require(id);
     return require(pathReal.join(pathReal.dirname(MAIN), id));
   }
@@ -119,7 +118,6 @@ function dirTemp(rotulo) {
     ok(/builds/.test(v({ builds: [null] }) || ''), 'build nula recusada nomeando builds');
     ok(/builds/.test(v({ builds: [{ nome: 7 }] }) || ''), 'build sem nome textual recusada');
     ok(/equipamentos/.test(v({ equipamentos: [null] }) || ''), 'equipamento nulo recusado nomeando equipamentos');
-    ok(/bau/.test(v({ bau: ['texto'] }) || ''), 'entrada textual no bau recusada');
     ok(/opacidade/.test(v({ opacidade: 'abc' }) || ''), 'opacidade nao numerica recusada nomeando opacidade');
     ok(/fonte/.test(v({ fonte: {} }) || ''), 'fonte nao numerica recusada');
     ok(/atalhos/.test(v({ atalhos: { preco: 5 } }) || ''), 'atalho nao textual recusado');

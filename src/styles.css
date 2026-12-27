@@ -536,22 +536,8 @@ html[data-theme="poe2"] .modal-caixa {
 }
 .guia-bloco summary:hover { color: var(--titulo-cor); }
 
-/* ===== Baú: tabela de moedas e leituras (0.20.0) ===== */
-.tabela-moedas { border-collapse: collapse; width: 100%; max-width: 720px; margin-top: 10px; font-size: 0.92rem; }
-.tabela-moedas th, .tabela-moedas td { border: 1px solid var(--borda-suave); padding: 6px 10px; text-align: left; }
-.tabela-moedas th { font-family: var(--fonte-titulo); color: var(--destaque-forte); background: var(--superficie-2); }
-/* Tamanho do icone da moeda escala com a tela de quem usa
-   (0.44.1, diretriz 20): a variavel --tam-icone-moeda e definida
-   pela aba Bau a partir da largura fisica da tela (26px e o
-   tamanho de referencia em 1920px). */
-.tabela-moedas td .icone-tabela { width: var(--tam-icone-moeda, 26px); height: var(--tam-icone-moeda, 26px); vertical-align: middle; }
-/* Selo de nivel em romano no canto inferior direito do icone
-   (0.44.1, diretriz 19): variantes que reusam a arte da base
-   (moedas Maior/Perfeita, gemas por nivel) — igual ao jogo. O
-   tamanho do selo deriva do mesmo tamanho escalado do icone. */
 .moeda-icone { position: relative; display: inline-block; vertical-align: middle; }
 .moeda-icone .icone-tabela { display: block; }
-.selo-nivel { position: absolute; right: -3px; bottom: -3px; font-size: calc(var(--tam-icone-moeda, 26px) * 0.4); line-height: 1; padding: 1px 3px; font-family: var(--fonte-titulo); color: var(--destaque-forte); background: var(--superficie-2); border: 1px solid var(--borda-suave); border-radius: 3px; pointer-events: none; }
 .var-sobe { color: #7fc76a; }
 .var-desce { color: #e0653a; }
 .acoes { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -577,12 +563,6 @@ html.densidade-compacta .slot-doll { min-height: 0; }
 }
 .noticia-linha:hover { border-color: var(--destaque); color: var(--destaque-forte); }
 .noticia-data { color: var(--texto-fraco); font-size: 0.8rem; white-space: nowrap; }
-/* ===== Baú contábil e lucro (0.22.0) ===== */
-.tabela-moedas tr.linha-zero td { color: var(--texto-fraco); }
-.campo-qtd { max-width: 90px; padding: 4px 8px; }
-.lucro-grade { margin-top: 10px; }
-.lucro-cartao h3 { margin: 0 0 6px; font-family: var(--fonte-titulo); color: var(--destaque-forte); font-size: 1rem; }
-.lucro-total { font-size: 1.05rem; color: var(--destaque-forte); margin: 4px 0; }
 .btn.ativo { border-color: var(--destaque); color: var(--destaque-forte); }
 
 /* ===== Farm: ficha e fontes (0.23.0) ===== */
@@ -710,7 +690,7 @@ html.densidade-compacta .slot-doll { min-height: 0; }
 .cmp-acima { color: var(--destaque-forte); }
 .cmp-abaixo { color: var(--texto-fraco); }
 
-/* ===== Listas genericas de conteudo (Builds, Baú, guias) ===== */
+/* ===== Listas genericas de conteudo (Builds, guias) ===== */
 .cartao {
   border: 1px solid var(--borda-suave);
   border-radius: var(--raio);
@@ -1180,16 +1160,3 @@ body.secao-config .config-linha { padding: 9px 0; }
 body.secao-config .painel h2 { margin-bottom: 6px; }
 body.secao-config .painel h3 { margin: 12px 0 4px; }
 body.secao-config .painel p { margin: 6px 0; }
-
-/* Revisao da leitura em massa do Bau (0.44.0): estados da leitura
-   usam so variaveis do tema, legiveis nos tres temas. */
-.revisao-bau .tabela-moedas { max-width: 560px; }
-.tabela-moedas tr.linha-incerta td { background: var(--superficie-2); }
-.tabela-moedas tr.linha-pendente td { background: var(--superficie-2); }
-.rev-estado { font-size: 0.82rem; color: var(--texto-fraco); white-space: nowrap; }
-tr.linha-incerta .rev-estado, tr.linha-pendente .rev-estado { color: var(--destaque-forte); font-weight: 600; }
-/* Auditoria 2 (0.45.0): divergencia leitura x digitacao (B59),
-   botao mini da revisao e campo de quantidade invalido (B67). */
-.rev-divergencia { margin-top: 4px; display: flex; gap: 8px; align-items: center; font-size: 0.82rem; color: var(--destaque-forte); }
-.btn-mini { padding: 2px 10px; font-size: 0.82rem; }
-.campo-invalido { outline: 2px solid #c0392b !important; }

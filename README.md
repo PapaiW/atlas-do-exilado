@@ -16,7 +16,6 @@ Feito do zero por um jogador de PoE 2, para todos os jogadores: funciona com **t
 - **Dicas de Farm** — rotas e estratégias por fase do jogo.
 - **Craft** — moedas, essências e runas explicadas, com passo a passo.
 - **Guia de Campanha** — ato a ato, com os desvios de recompensa permanente antes da história.
-- **Baú** — leitura rápida do que vale vender (a partir de 1 Exalted) e do que é melhor desencantar.
 - **Atalhos configuráveis** — você escolhe a tecla ou o botão de cada ação, do seu jeito.
 - **Temas e aparência** — visual escuro com dourado no estilo do jogo, temas alternativos, transparência dos painéis e tamanho do texto ajustáveis.
 
