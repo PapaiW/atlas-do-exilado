@@ -60,6 +60,23 @@ O Atlas do Exilado é grátis e vai continuar grátis. Quem quiser ajudar o dese
 
 O histórico completo de versões está no [CHANGELOG](CHANGELOG.md); as notas internas de desenvolvimento ficam em [CHANGELOG-DESENVOLVIMENTO.md](CHANGELOG-DESENVOLVIMENTO.md).
 
+## Créditos e fontes
+
+- **Árvore de passivas, ícones e arte do jogo** — vêm do export público oficial da **Grinding Gear Games**: são baixados quando você usa o Atlas e ficam guardados em cache no seu computador. Path of Exile 2 e todo o conteúdo do jogo pertencem à Grinding Gear Games.
+- **Preços** — consultas públicas ao **site oficial de comércio** do Path of Exile 2, sem login e sem senha.
+- **Dados de itens, gemas e modificadores** — catálogos públicos do site oficial de comércio e o **poe2db** como referência de consulta.
+- **Notícias da tela inicial** — feed oficial de notícias da Grinding Gear Games.
+- **Filtros** — formato compatível com o **FilterBlade**, do NeverSink e sua equipe.
+- **Builds importadas** — guias públicos dos respectivos autores; a origem de cada build fica registrada dentro do aplicativo.
+- **Traduções** — textos oficiais da GGG em português e o uso mais comum da comunidade brasileira.
+
+## Privacidade
+
+- O Atlas **não pede senha, login nem POESESSID** e não acessa a sua conta do jogo.
+- A leitura de itens acontece **só quando você aperta o atalho**, a partir do texto do item; nada é lido sozinho nem em segundo plano.
+- Seus dados ficam **no seu computador**; desinstalar o programa não apaga os seus dados.
+- **Download e atualização somente pelo GitHub oficial do projeto** — achou em outro lugar, não é nosso.
+
 ## Licença
 
 © 2026 **Weslley Adriano** — todos os direitos reservados.
