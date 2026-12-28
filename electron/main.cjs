@@ -3,14 +3,17 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { exec, spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
+const { autoUpdater } = require('electron-updater');
 
 const RAIZ = path.join(__dirname, '..');
-const VERSAO = '0.48.0';
+const VERSAO = '1.0.0';
+const VERSAO_ROTULO = '1.0 Beta';
 const ICONE = path.join(RAIZ, 'assets', 'icone.ico');
 
 const PADRAO = {
   tema: 'poe2',
   animacoes: true,
+  atualizacaoAutomatica: true,
   fonte: 100,
   opacidade: 100,
   liga: 'Conquerors of Wraeclast',
@@ -1842,7 +1845,7 @@ ipcMain.handle('sistema:info', async () => {
   const cpus = os.cpus() || [];
   const hw = await lerHardware().catch(() => null);
   return {
-    versao: VERSAO,
+    versao: VERSAO_ROTULO,
     plataforma: process.platform,
     processador: cpus.length ? cpus[0].model + ' (' + cpus.length + ' núcleos lógicos)' : '—',
     memoriaTotalGB: Math.round((os.totalmem() / 1073741824) * 10) / 10,
@@ -1998,17 +2001,67 @@ ipcMain.handle('app:iniciar-windows', (_e, valor) => {
   } catch { restaurarDados(foto); return { ok: false }; }
 });
 
+function rotuloDaTag(tag) {
+  const t = String(tag || '').replace(/^v/, '');
+  const base = (t.split('-')[0] || '').split('.');
+  const rotulo = base.length >= 2 ? base[0] + '.' + base[1] : (base[0] || t);
+  return /beta/i.test(t) ? rotulo + ' Beta' : rotulo;
+}
+function compararVersoes(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); }
+  return 0;
+}
+
 ipcMain.handle('app:verificar-atualizacao', async () => {
   try {
-    const resp = await fetch('https://api.github.com/repos/PapaiW/atlas-do-exilado/releases/latest', {
+    const resp = await fetch('https://api.github.com/repos/PapaiW/atlas-do-exilado/releases?per_page=10', {
       headers: { 'User-Agent': 'AtlasDoExilado/' + VERSAO, 'Accept': 'application/vnd.github+json' }
     });
-    if (resp.status === 404) return { ok: false, motivo: 'sem-release', versaoAtual: VERSAO };
-    if (!resp.ok) return { ok: false, motivo: 'http-' + resp.status, versaoAtual: VERSAO };
-    const j = await resp.json();
-    return { ok: true, versaoAtual: VERSAO, ultima: String(j.tag_name || '').replace(/^v/, ''), url: j.html_url || '' };
-  } catch { return { ok: false, motivo: 'rede', versaoAtual: VERSAO }; }
+    if (resp.status === 404) return { ok: false, motivo: 'Ainda não há uma versão publicada para baixar.', versaoAtual: VERSAO_ROTULO };
+    if (!resp.ok) return { ok: false, motivo: 'Não consegui verificar agora (erro ' + resp.status + ').', versaoAtual: VERSAO_ROTULO };
+    const lista = await resp.json();
+    const rel = Array.isArray(lista) ? lista.find((r) => r && !r.draft) : null;
+    if (!rel) return { ok: false, motivo: 'Ainda não há uma versão publicada para baixar.', versaoAtual: VERSAO_ROTULO };
+    const tag = String(rel.tag_name || '');
+    const baseRemota = tag.replace(/^v/, '').split('-')[0];
+    const temNova = compararVersoes(baseRemota, VERSAO) > 0;
+    return { ok: true, versaoAtual: VERSAO_ROTULO, temNova, versaoNova: rotuloDaTag(tag), url: rel.html_url || '' };
+  } catch { return { ok: false, motivo: 'Sem conexão para verificar agora.', versaoAtual: VERSAO_ROTULO }; }
 });
+
+// Atualizacao automatica (electron-updater, provedor GitHub publico,
+// sem token embutido): so roda no app instalado (empacotado). Verifica
+// ao abrir quando a opcao esta ligada, baixa em segundo plano e, com o
+// download pronto, oferece reiniciar para aplicar (quitAndInstall).
+function configurarAtualizacaoAutomatica() {
+  if (!app.isPackaged) return;
+  try {
+    autoUpdater.allowPrerelease = true; // canal beta: enxerga os pre-lancamentos
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-downloaded', async (info) => {
+      try {
+        const versaoNova = rotuloDaTag('v' + ((info && info.version) || ''));
+        const r = await dialog.showMessageBox({
+          type: 'info',
+          title: 'Atualização do Atlas',
+          message: 'A versão ' + versaoNova + ' do Atlas foi baixada e está pronta para instalar.',
+          detail: 'Reinicie o Atlas agora para aplicar a atualização. Se preferir, ela é aplicada sozinha na próxima vez que você fechar o Atlas.',
+          buttons: ['Reiniciar agora', 'Depois'],
+          defaultId: 0,
+          cancelId: 1
+        });
+        if (r.response === 0) autoUpdater.quitAndInstall();
+      } catch {}
+    });
+    autoUpdater.on('error', (e) => { try { registrarPreco('atualizacao automatica | erro: ' + ((e && e.message) || e)); } catch {} });
+    if (config.atualizacaoAutomatica !== false) {
+      setTimeout(() => { try { autoUpdater.checkForUpdates().catch(() => {}); } catch {} }, 12000);
+    }
+  } catch {}
+}
 
 ipcMain.handle('app:notificar', (_e, dados) => {
   try {
@@ -3284,6 +3337,7 @@ app.whenReady().then(() => {
   if (estadoConfig !== 'corrompida') salvarConfig();
   else registrarPreco('config | arquivo invalido preservado na abertura (A01)');
   createWindow();
+  configurarAtualizacaoAutomatica();
   atualizarOuvinteControle();
   atualizarXInput();
   registrarAtalhos();
